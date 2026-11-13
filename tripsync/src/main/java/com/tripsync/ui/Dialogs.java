@@ -15,8 +15,6 @@ import javafx.stage.StageStyle;
 
 public final class Dialogs {
 
-    private static final String STYLESHEET = "/com/tripsync/css/app.css";
-
     private Dialogs() {
     }
 
@@ -35,10 +33,7 @@ public final class Dialogs {
         pane.getStyleClass().add("ts-dialog");
         pane.setContent(buildContent(title, message, detail));
 
-        var css = Dialogs.class.getResource(STYLESHEET);
-        if (css != null) {
-            pane.getStylesheets().add(css.toExternalForm());
-        }
+        Theme.styleDialog(pane);
 
         pane.lookupButton(confirmButton).getStyleClass().add("dialog-confirm");
         pane.lookupButton(cancelButton).getStyleClass().add("dialog-cancel");

@@ -202,7 +202,13 @@ public class GroupDetailController implements RoutedController {
     }
 
     private void handleDelete(Trip trip) {
-        boolean hasContent = TripRepository.hasContent(trip.id());
+        boolean hasContent;
+        try {
+            hasContent = TripRepository.hasContent(trip.id());
+        } catch (DataAccessException e) {
+            // 확인을 못 했으면 더 조심스러운 쪽(함께 사라진다)으로 안내한다.
+            hasContent = true;
+        }
         String message = "'" + trip.title() + "' 여행을 삭제합니다.";
         String detail = hasContent
                 ? "이 여행에 등록한 일정과 위시리스트도 함께 사라집니다. 되돌릴 수 없습니다."
@@ -214,8 +220,10 @@ public class GroupDetailController implements RoutedController {
 
         try {
             TripRepository.delete(trip.id());
+            AppContext.forgetTrip(trip.id());
             Toast.success("'" + trip.title() + "' 여행을 삭제했습니다.");
             renderTrips();
+            Router.refreshChrome();
         } catch (DataAccessException e) {
             Toast.warn(e.getMessage());
         }
@@ -244,7 +252,13 @@ public class GroupDetailController implements RoutedController {
             return;
         }
 
-        int tripCount = GroupRepository.countTrips(group.id());
+        int tripCount;
+        try {
+            tripCount = GroupRepository.countTrips(group.id());
+        } catch (DataAccessException e) {
+            Toast.warn(e.getMessage());
+            return;
+        }
         String detail = tripCount > 0
                 ? "이 모임의 여행 " + tripCount + "개와 그 안의 일정, 위시리스트가 모두 사라집니다. 되돌릴 수 없습니다."
                 : "모임과 참여자 정보가 사라집니다. 되돌릴 수 없습니다.";

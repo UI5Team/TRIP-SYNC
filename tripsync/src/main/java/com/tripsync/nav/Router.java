@@ -69,6 +69,13 @@ public final class Router {
         }
     }
 
+    /** 화면은 그대로 두고 사이드바처럼 화면 바깥 영역만 다시 그린다 (예: 여행 삭제 직후). */
+    public static void refreshChrome() {
+        if (navigationListener != null) {
+            navigationListener.run();
+        }
+    }
+
     public static void resetTo(Route route, Object param) {
         requireInitialized();
         history.clear();

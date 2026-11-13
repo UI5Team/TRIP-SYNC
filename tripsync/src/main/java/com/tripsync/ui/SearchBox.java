@@ -5,12 +5,13 @@ import java.util.List;
 
 import com.tripsync.data.DataAccessException;
 import com.tripsync.data.GroupRepository;
-import com.tripsync.data.SessionStore;
+import com.tripsync.data.ScheduleRepository;
 import com.tripsync.data.TripRepository;
 import com.tripsync.data.UserRepository;
 import com.tripsync.model.Group;
 import com.tripsync.model.ScheduleItem;
 import com.tripsync.model.Trip;
+import com.tripsync.nav.AppContext;
 import com.tripsync.nav.Route;
 import com.tripsync.nav.Router;
 import com.tripsync.util.Dates;
@@ -39,7 +40,7 @@ public class SearchBox extends HBox {
         setMaxWidth(520);
         HBox.setHgrow(this, Priority.ALWAYS);
 
-        Label icon = new Label("🔍");
+        IconView icon = Icons.of(Icons.Glyph.SEARCH, 15);
         icon.getStyleClass().add("search-icon");
 
         field.getStyleClass().add("search-field");
@@ -114,14 +115,14 @@ public class SearchBox extends HBox {
                                 group.name() + " · " + Dates.period(trip.startDate(), trip.endDate()),
                                 () -> Router.navigate(Route.TRIP_DETAIL, trip.id())));
                     }
-                    for (ScheduleItem item : SessionStore.schedulesOf(trip.id())) {
+                    for (ScheduleItem item : ScheduleRepository.findAllByTrip(trip.id())) {
                         if (hits.size() >= MAX_RESULTS) {
                             break;
                         }
                         if (item.placeName().toLowerCase().contains(needle)) {
                             hits.add(new Hit(item.category().label(), item.placeName(),
                                     trip.title() + " · " + Dates.medium(item.date()),
-                                    () -> Router.navigate(Route.TRIP_DETAIL, trip.id())));
+                                    () -> openScheduleDay(group, trip, item)));
                         }
                     }
                 }
@@ -132,6 +133,14 @@ public class SearchBox extends HBox {
         }
 
         return hits;
+    }
+
+    /** 일정 검색 결과는 그 일정이 있는 날짜를 바로 연다. */
+    private static void openScheduleDay(Group group, Trip trip, ScheduleItem item) {
+        AppContext.setCurrentGroup(group.id(), group.name());
+        AppContext.setCurrentTrip(trip.id(), trip.title());
+        AppContext.setSelectedDate(item.date());
+        Router.navigate(Route.TRIP_DETAIL, trip.id());
     }
 
     private CustomMenuItem resultItem(Hit hit) {

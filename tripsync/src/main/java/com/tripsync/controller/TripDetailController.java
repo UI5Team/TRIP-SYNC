@@ -8,8 +8,11 @@ import java.util.Optional;
 import java.util.Set;
 
 import com.tripsync.data.DataAccessException;
-import com.tripsync.data.SessionStore;
+import com.tripsync.data.GroupRepository;
+import com.tripsync.data.SampleData;
+import com.tripsync.data.ScheduleRepository;
 import com.tripsync.data.TripRepository;
+import com.tripsync.data.WishlistRepository;
 import com.tripsync.model.Category;
 import com.tripsync.model.ScheduleItem;
 import com.tripsync.model.Trip;
@@ -20,6 +23,7 @@ import com.tripsync.nav.RoutedController;
 import com.tripsync.nav.Router;
 import com.tripsync.ui.Dialogs;
 import com.tripsync.ui.EmptyState;
+import com.tripsync.ui.Icons;
 import com.tripsync.ui.MapPanel;
 import com.tripsync.ui.MonthCalendar;
 import com.tripsync.ui.TimelineRow;
@@ -33,16 +37,13 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.OverrunStyle;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
 public class TripDetailController implements RoutedController {
-
-    private static final Category[] FILTERS = {
-            Category.FOOD, Category.SIGHT, Category.STAY, Category.MOVE
-    };
 
     @FXML private HBox viewModeBar;
     @FXML private VBox calendarHolder;
@@ -53,7 +54,7 @@ public class TripDetailController implements RoutedController {
 
     @FXML private Label tripTitleLabel;
     @FXML private Label tripPeriodLabel;
-    @FXML private HBox filterBar;
+    @FXML private Pane filterBar;
     @FXML private StackPane mapHolder;
 
     @FXML private HBox wishTabBar;
@@ -67,6 +68,10 @@ public class TripDetailController implements RoutedController {
     private LocalDate selectedDate;
     private Long selectedScheduleId;
     private final Set<Category> activeFilters = EnumSet.noneOf(Category.class);
+
+    /** 선택한 날짜의 일정과 여행 전체 위시리스트. 필터를 바꿀 때는 DB 를 다시 읽지 않는다. */
+    private List<ScheduleItem> daySchedules = List.of();
+    private List<WishlistItem> wishes = List.of();
 
     @FXML
     private void initialize() {
@@ -92,18 +97,29 @@ public class TripDetailController implements RoutedController {
         }
 
         trip = loaded.get();
+        syncGroupContext(trip);
         AppContext.setCurrentTrip(trip.id(), trip.title());
 
         tripTitleLabel.setText(trip.title());
         tripPeriodLabel.setText(Dates.period(trip.startDate(), trip.endDate())
                 + "  ·  " + Dates.duration(trip.startDate(), trip.endDate()));
 
+        // 일정 편집 등에서 돌아왔다면 보던 날짜 · 필터 · 보기 방식을 그대로 복원한다.
         LocalDate today = LocalDate.now();
-        selectedDate = trip.covers(today) ? today : trip.startDate();
+        selectedDate = AppContext.selectedDate()
+                .filter(trip::covers)
+                .orElse(trip.covers(today) ? today : trip.startDate());
+        AppContext.setSelectedDate(selectedDate);
         selectedScheduleId = null;
 
+        activeFilters.clear();
+        activeFilters.addAll(AppContext.tripFilters());
+
         calendar.setRange(trip.startDate(), trip.endDate());
+        calendar.setMode(AppContext.calendarMode());
         calendar.setSelected(selectedDate);
+        buildViewModeBar();
+        buildFilterBar();
 
         addScheduleButton.setDisable(false);
         manageWishlistButton.setDisable(false);
@@ -123,6 +139,25 @@ public class TripDetailController implements RoutedController {
         }
     }
 
+    /**
+     * 검색 결과처럼 모임을 거치지 않고 여행을 연 경우에도, 사이드바가 이 여행의 모임을
+     * 가리키도록 맞춘다.
+     */
+    private void syncGroupContext(Trip openedTrip) {
+        boolean sameGroup = AppContext.currentGroupId()
+                .map(id -> id == openedTrip.groupId())
+                .orElse(false);
+        if (sameGroup) {
+            return;
+        }
+        try {
+            GroupRepository.findById(openedTrip.groupId())
+                    .ifPresent(group -> AppContext.setCurrentGroup(group.id(), group.name()));
+        } catch (DataAccessException e) {
+            Toast.warn(e.getMessage());
+        }
+    }
+
     private void buildViewModeBar() {
         viewModeBar.getChildren().clear();
         addModeButton("일", MonthCalendar.Mode.DAY);
@@ -138,6 +173,7 @@ public class TripDetailController implements RoutedController {
         }
         button.setOnAction(e -> {
             calendar.setMode(mode);
+            AppContext.setCalendarMode(mode);
             buildViewModeBar();
         });
         viewModeBar.getChildren().add(button);
@@ -146,8 +182,8 @@ public class TripDetailController implements RoutedController {
     private void buildFilterBar() {
         filterBar.getChildren().clear();
         filterBar.getChildren().add(filterChip("전체", null));
-        for (Category category : FILTERS) {
-            filterBar.getChildren().add(filterChip(category.icon() + " " + category.label(), category));
+        for (Category category : Category.values()) {
+            filterBar.getChildren().add(filterChip(category.label(), category));
         }
     }
 
@@ -157,7 +193,12 @@ public class TripDetailController implements RoutedController {
         Label label = new Label(text);
         label.getStyleClass().add("filter-chip-label");
 
-        StackPane chip = new StackPane(label);
+        HBox chip = new HBox(5);
+        chip.setAlignment(Pos.CENTER);
+        if (category != null) {
+            chip.getChildren().add(Icons.of(Icons.forCategory(category), 13));
+        }
+        chip.getChildren().add(label);
         chip.getStyleClass().add("filter-chip");
         if (active) {
             chip.getStyleClass().add("filter-chip-active");
@@ -169,6 +210,7 @@ public class TripDetailController implements RoutedController {
             } else if (!activeFilters.add(category)) {
                 activeFilters.remove(category);
             }
+            AppContext.setTripFilters(activeFilters);
             selectedScheduleId = null;
             buildFilterBar();
             refreshFiltered();
@@ -178,12 +220,21 @@ public class TripDetailController implements RoutedController {
 
     private void onDateSelected(LocalDate date) {
         selectedDate = date;
+        AppContext.setSelectedDate(date);
         selectedScheduleId = null;
         refreshAll();
     }
 
     private void refreshAll() {
-        calendar.setMarkedDates(SessionStore.scheduledDates(trip.id()));
+        try {
+            calendar.setMarkedDates(ScheduleRepository.findDatesByTrip(trip.id()));
+            daySchedules = ScheduleRepository.findByTripAndDate(trip.id(), selectedDate);
+            wishes = WishlistRepository.findAllByTrip(trip.id());
+        } catch (DataAccessException e) {
+            daySchedules = List.of();
+            wishes = List.of();
+            Toast.warn(e.getMessage());
+        }
         dayHeaderLabel.setText(Dates.full(selectedDate));
         refreshFiltered();
     }
@@ -200,7 +251,7 @@ public class TripDetailController implements RoutedController {
 
     private List<ScheduleItem> visibleSchedules() {
         List<ScheduleItem> filtered = new ArrayList<>();
-        for (ScheduleItem item : SessionStore.schedulesOn(trip.id(), selectedDate)) {
+        for (ScheduleItem item : daySchedules) {
             if (passesFilter(item.category())) {
                 filtered.add(item);
             }
@@ -211,11 +262,10 @@ public class TripDetailController implements RoutedController {
     private void renderTimeline() {
         timelineBox.getChildren().clear();
 
-        List<ScheduleItem> all = SessionStore.schedulesOn(trip.id(), selectedDate);
         List<ScheduleItem> items = visibleSchedules();
-        scheduleCountLabel.setText(all.isEmpty() ? "" : all.size() + "개");
+        scheduleCountLabel.setText(daySchedules.isEmpty() ? "" : daySchedules.size() + "개");
 
-        if (all.isEmpty()) {
+        if (daySchedules.isEmpty()) {
             timelineBox.getChildren().add(EmptyState
                     .of("이 날짜에 일정이 없습니다", "아래 버튼으로 장소와 시간을 추가해 보세요.")
                     .secondary("샘플 일정 채우기", this::fillSample)
@@ -228,6 +278,7 @@ public class TripDetailController implements RoutedController {
                     .of("선택한 분류의 일정이 없습니다", "위쪽 분류 칩을 눌러 전체를 다시 볼 수 있습니다.")
                     .primary("전체 보기", () -> {
                         activeFilters.clear();
+                        AppContext.setTripFilters(activeFilters);
                         buildFilterBar();
                         refreshFiltered();
                     })
@@ -261,16 +312,15 @@ public class TripDetailController implements RoutedController {
         wishStrip.getChildren().clear();
         buildWishTabs();
 
-        List<WishlistItem> all = SessionStore.wishesOf(trip.id());
         List<WishlistItem> items = new ArrayList<>();
-        for (WishlistItem item : all) {
+        for (WishlistItem item : wishes) {
             if (passesFilter(item.category())) {
                 items.add(item);
             }
         }
 
         if (items.isEmpty()) {
-            Label hint = new Label(all.isEmpty()
+            Label hint = new Label(wishes.isEmpty()
                     ? "후보 장소가 없습니다. ‘＋ 장소 추가’ 로 가고 싶은 곳을 모아 보세요."
                     : "선택한 분류에 해당하는 후보가 없습니다.");
             hint.getStyleClass().add("wish-empty");
@@ -285,8 +335,7 @@ public class TripDetailController implements RoutedController {
 
     private void buildWishTabs() {
         wishTabBar.getChildren().clear();
-        List<WishlistItem> all = SessionStore.wishesOf(trip.id());
-        Label count = new Label("전체 " + all.size());
+        Label count = new Label("전체 " + wishes.size());
         count.getStyleClass().add("wish-count");
         wishTabBar.getChildren().add(count);
     }
@@ -323,9 +372,13 @@ public class TripDetailController implements RoutedController {
     }
 
     private void fillSample() {
-        SessionStore.fillSampleDay(trip.id(), selectedDate);
-        SessionStore.fillSampleWishes(trip.id());
-        Toast.success("샘플 일정과 후보 장소를 채웠습니다. 레이아웃 확인용 데이터입니다.");
+        try {
+            SampleData.fillDay(trip.id(), selectedDate);
+            SampleData.fillWishes(trip.id());
+            Toast.success("샘플 일정과 후보 장소를 채웠습니다. 레이아웃 확인용 데이터입니다.");
+        } catch (DataAccessException e) {
+            Toast.warn(e.getMessage());
+        }
         refreshAll();
     }
 
@@ -350,11 +403,15 @@ public class TripDetailController implements RoutedController {
                 "삭제")) {
             return;
         }
-        SessionStore.deleteSchedule(trip.id(), item.id());
-        if (Long.valueOf(item.id()).equals(selectedScheduleId)) {
-            selectedScheduleId = null;
+        try {
+            ScheduleRepository.delete(item.id());
+            if (Long.valueOf(item.id()).equals(selectedScheduleId)) {
+                selectedScheduleId = null;
+            }
+            Toast.success("일정을 삭제했습니다.");
+        } catch (DataAccessException e) {
+            Toast.warn(e.getMessage());
         }
-        Toast.success("일정을 삭제했습니다.");
         refreshAll();
     }
 

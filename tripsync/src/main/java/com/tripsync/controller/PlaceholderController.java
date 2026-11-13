@@ -5,6 +5,7 @@ import java.util.List;
 import com.tripsync.nav.Route;
 import com.tripsync.nav.RoutedController;
 import com.tripsync.nav.Router;
+import com.tripsync.ui.Icons;
 
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
@@ -15,16 +16,16 @@ import javafx.scene.layout.VBox;
 
 public class PlaceholderController implements RoutedController {
 
-    public record Spec(String icon, String title, String subtitle, List<String> planned) {
+    public record Spec(Icons.Glyph icon, String title, String subtitle, List<String> planned) {
     }
 
-    private static final Spec FRIENDS = new Spec("👥", "친구",
+    private static final Spec FRIENDS = new Spec(Icons.Glyph.PEOPLE, "친구",
             "모임원을 친구로 등록하고 함께 여행을 계획하는 화면입니다.",
             List.of("모임 참여자 목록 보기",
                     "친구별 일정 레이어 켜고 끄기",
                     "함께 간 여행 기록 모아 보기"));
 
-    private static final Spec SETTINGS = new Spec("⚙", "설정",
+    private static final Spec SETTINGS = new Spec(Icons.Glyph.SETTINGS, "설정",
             "앱 동작과 데이터 저장 방식을 바꾸는 화면입니다.",
             List.of("기본 프로필 선택",
                     "주 시작 요일과 시간 표기 형식",
@@ -47,7 +48,8 @@ public class PlaceholderController implements RoutedController {
     public void onEnter(Object param) {
         Spec spec = "친구".equals(param) ? FRIENDS : SETTINGS;
 
-        iconLabel.setText(spec.icon());
+        iconLabel.setText("");
+        iconLabel.setGraphic(Icons.of(spec.icon(), 30));
         titleLabel.setText(spec.title());
         subtitleLabel.setText(spec.subtitle());
         statusLabel.setText("중간 발표 이후 구현 예정");

@@ -7,6 +7,8 @@ import com.tripsync.model.Category;
 import com.tripsync.model.ScheduleItem;
 import com.tripsync.util.Dates;
 
+import javafx.beans.InvalidationListener;
+import javafx.beans.WeakInvalidationListener;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.canvas.Canvas;
@@ -24,15 +26,26 @@ import javafx.scene.text.TextAlignment;
 
 public class MapPanel extends StackPane {
 
-    private static final Color WATER = Color.web("#C6DFF5");
-    private static final Color LAND = Color.web("#EDF2F7");
-    private static final Color BLOCK = Color.web("#E2E9F1");
-    private static final Color PARK = Color.web("#D8EBDA");
-    private static final Color ROAD = Color.web("#FFFFFF");
-    private static final Color ROUTE = Color.web("#2F6FED");
-    private static final Color LABEL_BG = Color.web("#FFFFFF");
-    private static final Color LABEL_INK = Color.web("#1B2538");
-    private static final Color LABEL_SUB = Color.web("#7C8894");
+    /**
+     * Canvas 는 CSS 를 따르지 않으므로 라이트 / 다크 색을 직접 들고 있다.
+     */
+    private record Palette(Color water, Color land, Color block, Color park, Color road,
+                           Color route, Color labelBg, Color labelInk, Color labelSub,
+                           Color shadow, Color pinRing) {
+    }
+
+    private static final Palette LIGHT = new Palette(
+            Color.web("#C6DFF5"), Color.web("#EDF2F7"), Color.web("#E2E9F1"), Color.web("#D8EBDA"),
+            Color.web("#FFFFFF"), Color.web("#2F6FED"), Color.web("#FFFFFF"), Color.web("#1B2538"),
+            Color.web("#7C8894"), Color.rgb(20, 40, 80, 0.16), Color.WHITE);
+
+    private static final Palette DARK = new Palette(
+            Color.web("#1B3550"), Color.web("#121923"), Color.web("#18212D"), Color.web("#16291D"),
+            Color.web("#232D3B"), Color.web("#6E9BFF"), Color.web("#232D3B"), Color.web("#E7ECF3"),
+            Color.web("#8F9BAD"), Color.rgb(0, 0, 0, 0.45), Color.web("#E7ECF3"));
+
+    /** 테마가 바뀌면 다시 그린다. 화면마다 새 MapPanel 이 생기므로 약한 참조로 등록한다. */
+    private final InvalidationListener themeListener = obs -> draw();
 
     private final Canvas canvas = new Canvas();
     private final Pane canvasHolder = new Pane(canvas);
@@ -55,6 +68,12 @@ public class MapPanel extends StackPane {
 
         getChildren().addAll(canvasHolder, emptyLabel, buildZoomControls(), buildRouteToggle());
         StackPane.setAlignment(emptyLabel, Pos.CENTER);
+
+        Theme.darkProperty().addListener(new WeakInvalidationListener(themeListener));
+    }
+
+    private static Palette palette() {
+        return Theme.isDark() ? DARK : LIGHT;
     }
 
     public void setItems(List<ScheduleItem> scheduleItems) {
@@ -152,13 +171,14 @@ public class MapPanel extends StackPane {
     }
 
     private void drawBase(GraphicsContext g, double w, double h) {
-        g.setFill(LAND);
+        Palette c = palette();
+        g.setFill(c.land());
         g.fillRect(0, 0, w, h);
 
         Random random = new Random(20261031L);
         double step = 54 * zoom;
 
-        g.setFill(BLOCK);
+        g.setFill(c.block());
         for (double y = -step; y < h + step; y += step) {
             for (double x = -step; x < w + step; x += step) {
                 if (random.nextInt(10) < 6) {
@@ -168,11 +188,11 @@ public class MapPanel extends StackPane {
             }
         }
 
-        g.setFill(PARK);
+        g.setFill(c.park());
         g.fillRoundRect(w * 0.70, h * 0.60, w * 0.22, h * 0.26, 16, 16);
         g.fillRoundRect(w * 0.06, h * 0.08, w * 0.14, h * 0.16, 14, 14);
 
-        g.setStroke(WATER);
+        g.setStroke(c.water());
         g.setLineWidth(22 * zoom);
         g.beginPath();
         g.moveTo(-20, h * 0.26);
@@ -180,7 +200,7 @@ public class MapPanel extends StackPane {
         g.bezierCurveTo(w * 0.72, h * 0.35, w * 0.82, h * 0.16, w + 20, h * 0.20);
         g.stroke();
 
-        g.setStroke(ROAD);
+        g.setStroke(c.road());
         g.setLineWidth(7 * zoom);
         for (double y = h * 0.18; y < h; y += h * 0.22) {
             g.strokeLine(0, y, w, y + 12);
@@ -219,7 +239,7 @@ public class MapPanel extends StackPane {
     }
 
     private void drawRoute(GraphicsContext g, double[][] points) {
-        g.setStroke(ROUTE);
+        g.setStroke(palette().route());
         g.setLineWidth(3.4);
         g.setLineDashes(9, 7);
         g.beginPath();
@@ -234,13 +254,14 @@ public class MapPanel extends StackPane {
 
     private void drawPin(GraphicsContext g, double x, double y, int number, ScheduleItem item) {
         double r = 15;
-        g.setFill(Color.rgb(20, 40, 80, 0.18));
+        Palette c = palette();
+        g.setFill(c.shadow());
         g.fillOval(x - r + 1, y - r + 3, r * 2, r * 2);
 
         g.setFill(pinColor(item.category()));
         g.fillOval(x - r, y - r, r * 2, r * 2);
 
-        g.setStroke(Color.WHITE);
+        g.setStroke(c.pinRing());
         g.setLineWidth(2.5);
         g.strokeOval(x - r, y - r, r * 2, r * 2);
 
@@ -269,20 +290,21 @@ public class MapPanel extends StackPane {
         }
         double boxY = y - boxH / 2;
 
-        g.setFill(Color.rgb(20, 40, 80, 0.14));
+        Palette c = palette();
+        g.setFill(c.shadow());
         g.fillRoundRect(boxX + 1, boxY + 2, boxW, boxH, 10, 10);
 
-        g.setFill(LABEL_BG);
+        g.setFill(c.labelBg());
         g.fillRoundRect(boxX, boxY, boxW, boxH, 10, 10);
 
         g.setTextAlign(TextAlignment.LEFT);
         g.setTextBaseline(javafx.geometry.VPos.CENTER);
 
-        g.setFill(LABEL_INK);
+        g.setFill(c.labelInk());
         g.setFont(titleFont);
         g.fillText(title, boxX + 11, boxY + 14);
 
-        g.setFill(LABEL_SUB);
+        g.setFill(c.labelSub());
         g.setFont(subFont);
         g.fillText(sub, boxX + 11, boxY + 30);
     }

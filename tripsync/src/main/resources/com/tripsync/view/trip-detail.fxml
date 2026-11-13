@@ -5,10 +5,12 @@
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.control.Separator?>
+<?import javafx.scene.layout.FlowPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
+<?import com.tripsync.ui.IconView?>
 
 <HBox spacing="14" styleClass="page"
       xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
@@ -17,7 +19,7 @@
     <VBox minWidth="330" prefWidth="366" maxWidth="400" styleClass="panel">
 
         <HBox alignment="CENTER_LEFT" spacing="8" styleClass="panel-header">
-            <Label styleClass="panel-icon" text="📅" />
+            <IconView glyph="CALENDAR" iconSize="17" styleClass="panel-icon" />
             <Label styleClass="section-title" text="일정" />
             <Region HBox.hgrow="ALWAYS" />
             <HBox fx:id="viewModeBar" spacing="0" styleClass="segmented" />
@@ -28,7 +30,7 @@
         <Separator styleClass="panel-divider" />
 
         <HBox alignment="CENTER_LEFT" spacing="8" styleClass="day-header">
-            <Label styleClass="panel-icon-small" text="📅" />
+            <IconView glyph="CALENDAR" iconSize="14" styleClass="panel-icon" />
             <Label fx:id="dayHeaderLabel" styleClass="day-header-title" text="" />
             <Region HBox.hgrow="ALWAYS" />
             <Label fx:id="scheduleCountLabel" styleClass="section-caption" />
@@ -50,14 +52,14 @@
     <VBox spacing="14" HBox.hgrow="ALWAYS">
 
         <VBox styleClass="panel" VBox.vgrow="ALWAYS">
-            <HBox alignment="CENTER_LEFT" spacing="10" styleClass="panel-header">
+            <VBox spacing="11" styleClass="panel-header">
                 <VBox spacing="2">
                     <Label fx:id="tripTitleLabel" styleClass="detail-trip-title" text="여행" />
                     <Label fx:id="tripPeriodLabel" styleClass="section-caption" text="" />
                 </VBox>
-                <Region HBox.hgrow="ALWAYS" />
-                <HBox fx:id="filterBar" alignment="CENTER_RIGHT" spacing="6" />
-            </HBox>
+                <!-- 분류 7종 + 전체. 창이 좁으면 다음 줄로 넘어간다. -->
+                <FlowPane fx:id="filterBar" hgap="6" vgap="6" />
+            </VBox>
 
             <StackPane fx:id="mapHolder" styleClass="map-holder" VBox.vgrow="ALWAYS" />
         </VBox>

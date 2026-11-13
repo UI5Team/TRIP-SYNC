@@ -97,63 +97,83 @@ public class Sidebar extends VBox {
         return scroller;
     }
 
+    /**
+     * 캘린더와 지도는 같은 '여행 상세' 화면에 함께 있다. 어느 메뉴로 들어왔는지 기억해 두었다가
+     * 그 메뉴만 활성으로 표시한다. 다른 화면으로 가면 다시 캘린더가 기본이 된다.
+     */
+    private static boolean mapMenuChosen;
+
     private void renderNav() {
         navBox.getChildren().clear();
         Route active = Router.currentRoute();
+        if (active != Route.TRIP_DETAIL) {
+            mapMenuChosen = false;
+        }
 
         Optional<Long> groupId = AppContext.currentGroupId();
         Optional<Long> tripId = AppContext.currentTripId();
+        boolean onTrip = active == Route.TRIP_DETAIL;
 
-        navBox.getChildren().add(navItem("⌂", "홈",
+        navBox.getChildren().add(navItem(Icons.Glyph.HOME, "홈",
                 active == Route.GROUP_LIST || active == Route.GROUP_CREATE, true,
                 () -> Router.resetTo(Route.GROUP_LIST, null),
                 null));
 
-        navBox.getChildren().add(navItem("🧳", "내 여행",
+        navBox.getChildren().add(navItem(Icons.Glyph.LUGGAGE, "내 여행",
                 active == Route.GROUP_DETAIL || active == Route.TRIP_CREATE,
                 groupId.isPresent(),
                 () -> groupId.ifPresent(id -> Router.navigate(Route.GROUP_DETAIL, id)),
                 "모임을 먼저 선택하세요"));
 
-        navBox.getChildren().add(navItem("📅", "캘린더",
-                active == Route.TRIP_DETAIL || active == Route.SCHEDULE_EDIT,
+        navBox.getChildren().add(navItem(Icons.Glyph.CALENDAR, "캘린더",
+                (onTrip && !mapMenuChosen) || active == Route.SCHEDULE_EDIT,
                 tripId.isPresent(),
-                () -> tripId.ifPresent(id -> Router.navigate(Route.TRIP_DETAIL, id)),
+                () -> tripId.ifPresent(id -> openTrip(id, false)),
                 "여행을 먼저 선택하세요"));
 
-        navBox.getChildren().add(navItem("🗺", "지도",
-                false,
+        navBox.getChildren().add(navItem(Icons.Glyph.MAP, "지도",
+                onTrip && mapMenuChosen,
                 tripId.isPresent(),
-                () -> tripId.ifPresent(id -> Router.navigate(Route.TRIP_DETAIL, id)),
+                () -> tripId.ifPresent(id -> openTrip(id, true)),
                 "여행을 먼저 선택하세요"));
 
-        navBox.getChildren().add(navItem("♡", "위시리스트",
+        navBox.getChildren().add(navItem(Icons.Glyph.HEART, "위시리스트",
                 active == Route.WISHLIST,
                 tripId.isPresent(),
                 () -> tripId.ifPresent(id -> Router.navigate(Route.WISHLIST, id)),
                 "여행을 먼저 선택하세요"));
 
-        navBox.getChildren().add(navItem("👥", "친구",
+        navBox.getChildren().add(navItem(Icons.Glyph.PEOPLE, "친구",
                 active == Route.FRIENDS, true,
                 () -> Router.navigate(Route.FRIENDS, "친구"),
                 null));
 
-        navBox.getChildren().add(navItem("⚙", "설정",
+        navBox.getChildren().add(navItem(Icons.Glyph.SETTINGS, "설정",
                 active == Route.SETTINGS, true,
                 () -> Router.navigate(Route.SETTINGS, "설정"),
                 null));
     }
 
-    private Region navItem(String icon, String text, boolean active, boolean enabled,
+    private void openTrip(long tripId, boolean viaMap) {
+        mapMenuChosen = viaMap;
+        if (Router.currentRoute() == Route.TRIP_DETAIL) {
+            // 이미 여행 상세에 있으면 화면은 그대로 두고 메뉴 표시만 바꾼다.
+            renderNav();
+            return;
+        }
+        Router.navigate(Route.TRIP_DETAIL, tripId);
+    }
+
+    private Region navItem(Icons.Glyph glyph, String text, boolean active, boolean enabled,
                            Runnable action, String disabledHint) {
-        Label iconLabel = new Label(icon);
-        iconLabel.getStyleClass().add("nav-icon");
+        IconView iconView = Icons.of(glyph, 18);
+        iconView.getStyleClass().add("nav-icon");
 
         Label textLabel = new Label(text);
         textLabel.getStyleClass().add("nav-text");
         textLabel.setTextOverrun(OverrunStyle.ELLIPSIS);
 
-        HBox row = new HBox(12, iconLabel, textLabel);
+        HBox row = new HBox(12, iconView, textLabel);
         row.setAlignment(Pos.CENTER_LEFT);
         row.getStyleClass().add("nav-item");
         row.setMaxWidth(Double.MAX_VALUE);

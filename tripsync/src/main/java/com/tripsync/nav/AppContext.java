@@ -1,7 +1,19 @@
 package com.tripsync.nav;
 
+import java.time.LocalDate;
+import java.util.EnumSet;
 import java.util.Optional;
+import java.util.Set;
 
+import com.tripsync.model.Category;
+import com.tripsync.ui.MonthCalendar;
+
+/**
+ * 지금 보고 있는 모임 / 여행과, 여행 상세 화면의 보기 상태를 기억한다.
+ *
+ * Router 는 화면을 열 때마다 FXML 을 새로 읽어 컨트롤러를 새로 만든다. 그래서 보던 날짜,
+ * 분류 필터, 일/주/월 보기는 여기에 두어야 일정 편집에서 돌아와도 그대로 유지된다.
+ */
 public final class AppContext {
 
     private static Long currentGroupId;
@@ -10,18 +22,27 @@ public final class AppContext {
     private static Long currentTripId;
     private static String currentTripTitle;
 
+    private static LocalDate selectedDate;
+    private static final Set<Category> tripFilters = EnumSet.noneOf(Category.class);
+    private static MonthCalendar.Mode calendarMode = MonthCalendar.Mode.MONTH;
+
     private AppContext() {
     }
 
     public static void setCurrentGroup(long groupId, String groupName) {
+        boolean changed = currentGroupId == null || currentGroupId != groupId;
         currentGroupId = groupId;
         currentGroupName = groupName;
 
-        currentTripId = null;
-        currentTripTitle = null;
+        if (changed) {
+            clearTrip();
+        }
     }
 
     public static void setCurrentTrip(long tripId, String title) {
+        if (currentTripId == null || currentTripId != tripId) {
+            clearTripView();
+        }
         currentTripId = tripId;
         currentTripTitle = title;
     }
@@ -42,10 +63,57 @@ public final class AppContext {
         return Optional.ofNullable(currentTripTitle);
     }
 
+    // ---- 여행 상세 화면의 보기 상태 -------------------------------------------------
+
+    public static Optional<LocalDate> selectedDate() {
+        return Optional.ofNullable(selectedDate);
+    }
+
+    public static void setSelectedDate(LocalDate date) {
+        selectedDate = date;
+    }
+
+    public static Set<Category> tripFilters() {
+        Set<Category> copy = EnumSet.noneOf(Category.class);
+        copy.addAll(tripFilters);
+        return copy;
+    }
+
+    public static void setTripFilters(Set<Category> filters) {
+        tripFilters.clear();
+        tripFilters.addAll(filters);
+    }
+
+    public static MonthCalendar.Mode calendarMode() {
+        return calendarMode;
+    }
+
+    public static void setCalendarMode(MonthCalendar.Mode mode) {
+        calendarMode = mode == null ? MonthCalendar.Mode.MONTH : mode;
+    }
+
     public static void clear() {
         currentGroupId = null;
         currentGroupName = null;
+        clearTrip();
+    }
+
+    /** 삭제된 여행을 계속 가리키지 않도록, 지금 여행이 그 여행이면 잊는다. */
+    public static void forgetTrip(long tripId) {
+        if (currentTripId != null && currentTripId == tripId) {
+            clearTrip();
+        }
+    }
+
+    private static void clearTrip() {
         currentTripId = null;
         currentTripTitle = null;
+        clearTripView();
+    }
+
+    private static void clearTripView() {
+        selectedDate = null;
+        tripFilters.clear();
+        calendarMode = MonthCalendar.Mode.MONTH;
     }
 }

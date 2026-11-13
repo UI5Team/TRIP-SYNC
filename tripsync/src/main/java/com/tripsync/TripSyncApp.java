@@ -1,7 +1,5 @@
 package com.tripsync;
 
-import java.net.URL;
-
 import com.tripsync.data.DataAccessException;
 import com.tripsync.data.Database;
 import com.tripsync.data.UserRepository;
@@ -9,6 +7,7 @@ import com.tripsync.nav.AppBar;
 import com.tripsync.nav.Route;
 import com.tripsync.nav.Router;
 import com.tripsync.ui.Sidebar;
+import com.tripsync.ui.Theme;
 import com.tripsync.ui.Toast;
 
 import javafx.application.Application;
@@ -22,8 +21,6 @@ import javafx.stage.Stage;
 
 public class TripSyncApp extends Application {
 
-    private static final String STYLESHEET = "/com/tripsync/css/app.css";
-
     private static final double MIN_WIDTH = 1160;
     private static final double MIN_HEIGHT = 720;
 
@@ -32,6 +29,7 @@ public class TripSyncApp extends Application {
         try {
             Database.init();
             UserRepository.ensureDefaultUser();
+            Theme.load();
         } catch (DataAccessException e) {
             showFatalError(e);
             Platform.exit();
@@ -60,7 +58,7 @@ public class TripSyncApp extends Application {
         Router.navigate(Route.GROUP_LIST);
 
         Scene scene = new Scene(root, 1360, 880);
-        applyStylesheet(scene);
+        Theme.attach(scene);
 
         stage.setTitle("TripSync — 함께 만드는 여행 계획");
         stage.setMinWidth(MIN_WIDTH);
@@ -72,15 +70,6 @@ public class TripSyncApp extends Application {
     @Override
     public void stop() {
         Database.close();
-    }
-
-    private void applyStylesheet(Scene scene) {
-        URL css = getClass().getResource(STYLESHEET);
-        if (css == null) {
-            System.err.println("[경고] 스타일시트를 찾지 못했습니다: " + STYLESHEET);
-            return;
-        }
-        scene.getStylesheets().add(css.toExternalForm());
     }
 
     private void showFatalError(Throwable error) {

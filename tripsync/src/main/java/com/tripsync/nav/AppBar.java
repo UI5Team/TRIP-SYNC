@@ -1,6 +1,9 @@
 package com.tripsync.nav;
 
+import com.tripsync.ui.IconView;
+import com.tripsync.ui.Icons;
 import com.tripsync.ui.SearchBox;
+import com.tripsync.ui.Theme;
 import com.tripsync.ui.Toast;
 import com.tripsync.ui.UserMenu;
 
@@ -12,7 +15,6 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
-import javafx.scene.shape.Circle;
 
 public class AppBar extends HBox {
 
@@ -57,13 +59,17 @@ public class AppBar extends HBox {
                 searchBox,
                 rightSpacer,
                 offlineBadge,
-                buildNotificationButton(),
-                buildSettingsButton(),
+                buildThemeToggle(),
+                // 알림 기능은 구현 범위에서 제외했으므로 '안 읽은 알림' 빨간 점은 표시하지 않는다.
+                iconButton(Icons.Glyph.BELL, "알림",
+                        () -> Toast.success("새로운 알림이 없습니다.")),
+                iconButton(Icons.Glyph.SETTINGS, "설정",
+                        () -> Router.navigate(Route.SETTINGS, "설정")),
                 userMenu);
     }
 
     private Region buildBrand() {
-        Label mark = new Label("✈");
+        IconView mark = Icons.of(Icons.Glyph.PLANE, 21);
         mark.getStyleClass().add("brand-mark");
 
         Label name = new Label("TripSync");
@@ -79,36 +85,37 @@ public class AppBar extends HBox {
         return brand;
     }
 
-    private Region buildNotificationButton() {
-        Label glyph = new Label("🔔");
-        glyph.getStyleClass().add("icon-button-glyph");
+    /** 라이트 ↔ 다크 전환. 라이트일 때는 달, 다크일 때는 해 아이콘을 보여 준다. */
+    private StackPane buildThemeToggle() {
+        StackPane button = iconButton(Icons.Glyph.MOON, "", Theme::toggle);
+        button.setId("themeToggle");
+        IconView icon = (IconView) button.getChildren().get(0);
+        Tooltip tooltip = new Tooltip();
+        Tooltip.install(button, tooltip);
 
-        Circle badge = new Circle(3.5);
-        badge.getStyleClass().add("notification-dot");
-        StackPane.setAlignment(badge, Pos.TOP_RIGHT);
-        StackPane.setMargin(badge, new javafx.geometry.Insets(7, 8, 0, 0));
-
-        StackPane button = new StackPane(glyph, badge);
-        button.getStyleClass().add("icon-button");
-        button.setMinSize(36, 36);
-        button.setPrefSize(36, 36);
-        button.setMaxSize(36, 36);
-        Tooltip.install(button, new Tooltip("알림"));
-        button.setOnMouseClicked(e -> Toast.success("새로운 알림이 없습니다."));
+        Runnable sync = () -> {
+            boolean dark = Theme.isDark();
+            icon.setGlyph(dark ? Icons.Glyph.SUN : Icons.Glyph.MOON);
+            tooltip.setText(dark ? "라이트 모드로 전환" : "다크 모드로 전환");
+        };
+        Theme.darkProperty().addListener((obs, old, now) -> sync.run());
+        sync.run();
         return button;
     }
 
-    private Region buildSettingsButton() {
-        Label glyph = new Label("⚙");
-        glyph.getStyleClass().add("icon-button-glyph");
+    private StackPane iconButton(Icons.Glyph glyph, String tooltip, Runnable action) {
+        IconView icon = Icons.of(glyph, 19);
+        icon.getStyleClass().add("icon-button-glyph");
 
-        StackPane button = new StackPane(glyph);
+        StackPane button = new StackPane(icon);
         button.getStyleClass().add("icon-button");
         button.setMinSize(36, 36);
         button.setPrefSize(36, 36);
         button.setMaxSize(36, 36);
-        Tooltip.install(button, new Tooltip("설정"));
-        button.setOnMouseClicked(e -> Router.navigate(Route.SETTINGS, "설정"));
+        if (!tooltip.isEmpty()) {
+            Tooltip.install(button, new Tooltip(tooltip));
+        }
+        button.setOnMouseClicked(e -> action.run());
         return button;
     }
 

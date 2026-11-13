@@ -6,9 +6,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-import com.tripsync.data.SessionStore;
+import com.tripsync.data.DataAccessException;
+import com.tripsync.data.ScheduleRepository;
+import com.tripsync.data.TripRepository;
 import com.tripsync.model.Category;
 import com.tripsync.model.ScheduleItem;
+import com.tripsync.model.Trip;
 import com.tripsync.model.WishlistItem;
 import com.tripsync.nav.AppContext;
 import com.tripsync.nav.RoutedController;
@@ -20,6 +23,7 @@ import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.DateCell;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextArea;
@@ -27,6 +31,9 @@ import javafx.scene.control.TextField;
 
 public class ScheduleEditController implements RoutedController {
 
+    /**
+     * @param date 미리 채울 날짜. null 이면 여행 상세에서 보던 날짜, 그것도 없으면 여행 첫날.
+     */
     public record Request(long tripId, LocalDate date, Long scheduleId, WishlistItem fromWish) {
 
         public Request(long tripId, LocalDate date, Long scheduleId) {
@@ -35,6 +42,7 @@ public class ScheduleEditController implements RoutedController {
     }
 
     private static final int MAX_PLACE_LENGTH = 50;
+    private static final String OUTSIDE_TRIP = "date-cell-outside";
 
     @FXML private Label headingLabel;
     @FXML private DatePicker datePicker;
@@ -47,7 +55,7 @@ public class ScheduleEditController implements RoutedController {
     @FXML private Button cancelButton;
     @FXML private Button saveButton;
 
-    private Long tripId;
+    private Trip trip;
     private Long editingId;
 
     @FXML
@@ -58,6 +66,20 @@ public class ScheduleEditController implements RoutedController {
         }
         categoryComboBox.setItems(FXCollections.observableArrayList(categoryLabels));
         timeComboBox.setItems(FXCollections.observableArrayList(buildTimeOptions()));
+
+        // 여행 기간 밖의 날짜는 고를 수 없게 한다. 저장해도 캘린더에서 볼 수 없는 날짜이기 때문.
+        datePicker.setDayCellFactory(picker -> new DateCell() {
+            @Override
+            public void updateItem(LocalDate item, boolean empty) {
+                super.updateItem(item, empty);
+                boolean outside = !empty && item != null && trip != null && !trip.covers(item);
+                setDisable(outside);
+                getStyleClass().remove(OUTSIDE_TRIP);
+                if (outside) {
+                    getStyleClass().add(OUTSIDE_TRIP);
+                }
+            }
+        });
 
         cancelButton.setOnAction(e -> Router.back());
         saveButton.setOnAction(e -> handleSave());
@@ -70,16 +92,19 @@ public class ScheduleEditController implements RoutedController {
     public void onEnter(Object param) {
         Request request = param instanceof Request value ? value : null;
 
-        tripId = request != null ? request.tripId() : AppContext.currentTripId().orElse(null);
+        Long tripId = request != null ? Long.valueOf(request.tripId()) : AppContext.currentTripId().orElse(null);
         editingId = request != null ? request.scheduleId() : null;
+        trip = loadTrip(tripId);
 
-        LocalDate defaultDate = request != null && request.date() != null
-                ? request.date()
-                : LocalDate.now();
-
-        Optional<ScheduleItem> existing = (tripId != null && editingId != null)
-                ? SessionStore.scheduleById(tripId, editingId)
-                : Optional.empty();
+        Optional<ScheduleItem> existing = Optional.empty();
+        if (trip != null && editingId != null) {
+            try {
+                existing = ScheduleRepository.findById(editingId)
+                        .filter(item -> item.tripId() == trip.id());
+            } catch (DataAccessException e) {
+                Toast.warn(e.getMessage());
+            }
+        }
 
         if (existing.isPresent()) {
             ScheduleItem item = existing.get();
@@ -94,7 +119,7 @@ public class ScheduleEditController implements RoutedController {
             WishlistItem seed = request == null ? null : request.fromWish();
 
             headingLabel.setText(seed == null ? "일정 추가" : "위시리스트에서 일정 추가");
-            datePicker.setValue(defaultDate);
+            datePicker.setValue(defaultDate(request));
             timeComboBox.setValue(null);
             timeComboBox.getEditor().clear();
             placeNameField.setText(seed == null ? "" : seed.placeName());
@@ -104,10 +129,40 @@ public class ScheduleEditController implements RoutedController {
             memoArea.setText(seed == null || !seed.hasNote() ? "" : seed.note());
         }
 
-        saveButton.setDisable(tripId == null);
+        saveButton.setDisable(trip == null);
         hideDateError();
         hidePlaceError();
         placeNameField.requestFocus();
+    }
+
+    private Trip loadTrip(Long tripId) {
+        if (tripId == null) {
+            return null;
+        }
+        try {
+            return TripRepository.findById(tripId).orElse(null);
+        } catch (DataAccessException e) {
+            Toast.warn(e.getMessage());
+            return null;
+        }
+    }
+
+    /** 요청한 날짜 → 여행 상세에서 보던 날짜 → 여행 첫날 순으로, 여행 기간 안의 날짜를 고른다. */
+    private LocalDate defaultDate(Request request) {
+        if (trip == null) {
+            return request != null ? request.date() : null;
+        }
+        if (request != null && trip.covers(request.date())) {
+            return request.date();
+        }
+        boolean viewingThisTrip = AppContext.currentTripId().map(id -> id == trip.id()).orElse(false);
+        if (viewingThisTrip) {
+            Optional<LocalDate> viewed = AppContext.selectedDate().filter(trip::covers);
+            if (viewed.isPresent()) {
+                return viewed.get();
+            }
+        }
+        return trip.startDate();
     }
 
     private static List<String> buildTimeOptions() {
@@ -123,12 +178,17 @@ public class ScheduleEditController implements RoutedController {
         LocalDate date = datePicker.getValue();
         String placeName = placeNameField.getText() == null ? "" : placeNameField.getText().trim();
 
-        if (tripId == null) {
+        if (trip == null) {
             Toast.warn("여행을 먼저 선택해 주세요.");
             return;
         }
         if (date == null) {
             showDateError("날짜를 선택해 주세요.");
+            return;
+        }
+        if (!trip.covers(date)) {
+            showDateError("여행 기간(" + Dates.period(trip.startDate(), trip.endDate())
+                    + ") 안의 날짜를 선택해 주세요.");
             return;
         }
         if (placeName.isEmpty()) {
@@ -153,16 +213,25 @@ public class ScheduleEditController implements RoutedController {
         Category category = Category.fromLabel(categoryComboBox.getValue());
         String memo = memoArea.getText() == null ? "" : memoArea.getText().trim();
 
-        if (editingId == null) {
-            SessionStore.addSchedule(new ScheduleItem(
-                    ScheduleItem.UNSAVED, tripId, date, time, placeName, category, memo));
-            Toast.success("일정을 추가했습니다. " + placeName);
-        } else {
-            SessionStore.updateSchedule(new ScheduleItem(
-                    editingId, tripId, date, time, placeName, category, memo));
-            Toast.success("일정을 수정했습니다. " + placeName);
+        try {
+            if (editingId == null) {
+                ScheduleRepository.create(new ScheduleItem(
+                        ScheduleItem.UNSAVED, trip.id(), date, time, placeName, category, memo));
+                Toast.success("일정을 추가했습니다. " + placeName);
+            } else {
+                ScheduleRepository.update(new ScheduleItem(
+                        editingId, trip.id(), date, time, placeName, category, memo));
+                Toast.success("일정을 수정했습니다. " + placeName);
+            }
+        } catch (DataAccessException e) {
+            showPlaceError(e.getMessage() + " 입력한 내용은 그대로 두었으니 다시 시도해 주세요.");
+            return;
         }
 
+        // 여행 상세로 돌아가면 방금 저장한 날짜가 열리도록 한다.
+        if (AppContext.currentTripId().map(id -> id == trip.id()).orElse(false)) {
+            AppContext.setSelectedDate(date);
+        }
         Router.back();
     }
 

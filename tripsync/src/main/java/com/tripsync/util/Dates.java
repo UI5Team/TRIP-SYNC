@@ -4,16 +4,17 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import java.util.Locale;
 
 public final class Dates {
 
-    private static final DateTimeFormatter MEDIUM = DateTimeFormatter.ofPattern("yyyy. M. d.");
+    private static final DateTimeFormatter MEDIUM = DateTimeFormatter.ofPattern("yyyy. M. d.", Locale.KOREAN);
 
-    private static final DateTimeFormatter FULL = DateTimeFormatter.ofPattern("yyyy. M. d. (E)");
+    private static final DateTimeFormatter FULL = DateTimeFormatter.ofPattern("yyyy. M. d. (E)", Locale.KOREAN);
 
-    private static final DateTimeFormatter SHORT = DateTimeFormatter.ofPattern("M/d");
+    private static final DateTimeFormatter SHORT = DateTimeFormatter.ofPattern("M/d", Locale.KOREAN);
 
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.KOREAN);
 
     private Dates() {
     }

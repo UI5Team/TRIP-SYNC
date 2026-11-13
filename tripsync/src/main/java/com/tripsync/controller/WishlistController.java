@@ -5,7 +5,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import com.tripsync.data.SessionStore;
+import com.tripsync.data.DataAccessException;
+import com.tripsync.data.SampleData;
+import com.tripsync.data.WishlistRepository;
 import com.tripsync.model.Category;
 import com.tripsync.model.WishlistItem;
 import com.tripsync.nav.AppContext;
@@ -69,8 +71,12 @@ public class WishlistController implements RoutedController {
             if (tripId == null) {
                 return;
             }
-            SessionStore.fillSampleWishes(tripId);
-            Toast.success("샘플 후보 장소를 채웠습니다.");
+            try {
+                SampleData.fillWishes(tripId);
+                Toast.success("샘플 후보 장소를 채웠습니다.");
+            } catch (DataAccessException error) {
+                Toast.warn(error.getMessage());
+            }
             render();
         });
     }
@@ -96,17 +102,25 @@ public class WishlistController implements RoutedController {
         render();
     }
 
+    /** 지금 여행의 후보 장소. render() 할 때마다 DB 에서 한 번 읽는다. */
+    private List<WishlistItem> items = List.of();
+
     private void render() {
+        items = List.of();
+        if (tripId != null) {
+            try {
+                items = WishlistRepository.findAllByTrip(tripId);
+            } catch (DataAccessException e) {
+                Toast.warn(e.getMessage());
+            }
+        }
         renderTabs();
         renderGrid();
     }
 
     private Map<Category, Integer> counts() {
         Map<Category, Integer> counts = new LinkedHashMap<>();
-        if (tripId == null) {
-            return counts;
-        }
-        for (WishlistItem item : SessionStore.wishesOf(tripId)) {
+        for (WishlistItem item : items) {
             counts.merge(item.category(), 1, Integer::sum);
         }
         return counts;
@@ -118,7 +132,7 @@ public class WishlistController implements RoutedController {
             return;
         }
 
-        int total = SessionStore.wishesOf(tripId).size();
+        int total = items.size();
         tabBar.getChildren().add(tab("전체 (" + total + ")", null));
 
         for (Map.Entry<Category, Integer> entry : counts().entrySet()) {
@@ -155,14 +169,14 @@ public class WishlistController implements RoutedController {
             return;
         }
 
-        List<WishlistItem> items = new ArrayList<>();
-        for (WishlistItem item : SessionStore.wishesOf(tripId)) {
+        List<WishlistItem> shown = new ArrayList<>();
+        for (WishlistItem item : items) {
             if (activeTab == null || item.category() == activeTab) {
-                items.add(item);
+                shown.add(item);
             }
         }
 
-        if (items.isEmpty()) {
+        if (shown.isEmpty()) {
             wishGrid.getChildren().add(EmptyState
                     .of(activeTab == null ? "후보 장소가 없습니다" : "이 분류에 후보가 없습니다",
                             "위 입력란에 가고 싶은 곳의 이름을 적고 추가해 보세요.")
@@ -171,7 +185,7 @@ public class WishlistController implements RoutedController {
             return;
         }
 
-        for (WishlistItem item : items) {
+        for (WishlistItem item : shown) {
             wishGrid.getChildren().add(card(item));
         }
     }
@@ -232,13 +246,17 @@ public class WishlistController implements RoutedController {
             showAddError("장소명은 " + MAX_PLACE_LENGTH + "자 이내로 입력해 주세요.");
             return;
         }
-        if (SessionStore.hasWish(tripId, placeName)) {
-            showAddError("이미 목록에 있는 장소입니다.");
+        Category category = Category.fromLabel(categoryComboBox.getValue());
+        try {
+            if (WishlistRepository.exists(tripId, placeName)) {
+                showAddError("이미 목록에 있는 장소입니다.");
+                return;
+            }
+            WishlistRepository.create(tripId, placeName, category, note);
+        } catch (DataAccessException e) {
+            showAddError(e.getMessage() + " 입력한 내용은 그대로 두었으니 다시 시도해 주세요.");
             return;
         }
-
-        Category category = Category.fromLabel(categoryComboBox.getValue());
-        SessionStore.addWish(tripId, placeName, category, note);
 
         placeNameField.clear();
         noteField.clear();
@@ -257,8 +275,12 @@ public class WishlistController implements RoutedController {
                 "삭제")) {
             return;
         }
-        SessionStore.deleteWish(tripId, item.id());
-        Toast.success("후보 장소를 삭제했습니다.");
+        try {
+            WishlistRepository.delete(item.id());
+            Toast.success("후보 장소를 삭제했습니다.");
+        } catch (DataAccessException e) {
+            Toast.warn(e.getMessage());
+        }
         render();
     }
 

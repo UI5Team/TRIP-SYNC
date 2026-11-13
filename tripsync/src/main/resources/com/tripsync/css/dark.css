@@ -1,0 +1,144 @@
+/*
+   TripSync 다크 테마.
+
+   app.css 다음에 붙어서 색 변수만 어두운 값으로 다시 정의한다. 화면 구조와 크기는 app.css 를
+   그대로 쓴다. 대비는 본문 글자 4.5:1 이상을 기준으로 골랐다.
+
+   아래쪽의 개별 규칙은 변수로 표현할 수 없는 것들이다:
+   - derive(색, -N%) 로 '조금 더 어둡게' 만들던 hover 색 (어두운 배경에서는 밝게 해야 보인다)
+   - 분류 색 (관광지 분홍, 맛집 주황 …) 의 배경 · 글자
+   - 스크롤바, 그림자처럼 고정 색을 쓰던 부분
+*/
+
+.root,
+.ts-themed {
+    -ts-bg:            #0E131B;
+    -ts-surface:       #161D28;
+    -ts-surface-alt:   #1B2330;
+    -ts-surface-sunk:  #212B39;
+
+    -ts-ink:           #E7ECF3;
+    -ts-ink-soft:      #B5C0CF;
+    -ts-ink-muted:     #7F8B9E;
+
+    -ts-line:          #253041;
+    -ts-line-strong:   #324055;
+
+    -ts-primary:       #3D74E3;
+    -ts-primary-soft:  #1D2B45;
+    -ts-primary-text:  #7EA6F6;
+    -ts-primary-strong:#A9C3FA;
+    -ts-primary-hover: #5687EC;
+
+    -ts-accent:        #F0A54A;
+    -ts-accent-soft:   #35291A;
+
+    -ts-danger:        #EF6A62;
+    -ts-danger-soft:   #3A1E21;
+
+    /* JavaFX 기본 컨트롤(날짜 선택 팝업, 기본 대화상자 버튼, 툴팁 등)도 어둡게 */
+    -fx-base:                     #212B39;
+    -fx-background:               #161D28;
+    -fx-control-inner-background: #161D28;
+    -fx-accent:                   #3D74E3;
+    -fx-focus-color:              transparent;
+    -fx-faint-focus-color:        transparent;
+}
+
+/* ---- 그림자: 파란 기운의 옅은 그림자는 어두운 배경에서 보이지 않는다 ---- */
+
+.card,
+.panel {
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.35), 12, 0, 0, 2);
+}
+
+.toast-success {
+    -fx-background-color: #2B3647;
+}
+
+/* ---- hover: 어두운 배경에서는 '밝게' 해야 눈에 띈다 ---- */
+
+.button-secondary:hover,
+.add-schedule-button:hover {
+    -fx-background-color: derive(-ts-primary-soft, 18%);
+}
+
+.button-danger:hover {
+    -fx-background-color: derive(-ts-danger-soft, 18%);
+}
+
+.filter-chip:hover,
+.wish-tab:hover,
+.dialog-cancel:hover {
+    -fx-background-color: derive(-ts-surface-sunk, 14%);
+}
+
+.search-box:hover {
+    -fx-background-color: derive(-ts-surface-sunk, 8%);
+}
+
+/* 흰 글자를 올리는 빨간 버튼은 조금 더 진하게 (밝은 -ts-danger 는 글자용) */
+.dialog-confirm {
+    -fx-background-color: #C9423A;
+}
+
+.dialog-confirm:hover {
+    -fx-background-color: #B23830;
+}
+
+/* ---- '흐린 글자': app.css 는 밝게(derive +) 해서 흐리게 했지만 다크에서는 반대 ---- */
+
+.calendar-day-outside .calendar-day-number {
+    -fx-text-fill: derive(-ts-ink-muted, -38%);
+}
+
+.timeline-time-empty {
+    -fx-text-fill: derive(-ts-ink-muted, -22%);
+}
+
+/* ---- 분류 색: 배경은 어둡게, 글자 · 아이콘은 밝게 ---- */
+
+.cat-sight { -fx-background-color: #3A1A28; -fx-text-fill: #F28DB6; }
+.cat-food  { -fx-background-color: #3A2814; -fx-text-fill: #F5B062; }
+.cat-cafe  { -fx-background-color: #2A1F45; -fx-text-fill: #B79AF5; }
+.cat-stay  { -fx-background-color: #15301F; -fx-text-fill: #6FD39A; }
+.cat-move  { -fx-background-color: #172A4A; -fx-text-fill: #8AB0FF; }
+.cat-shop  { -fx-background-color: #352A12; -fx-text-fill: #E3B651; }
+.cat-etc   { -fx-background-color: #252D3A; -fx-text-fill: #A9B4C4; }
+
+.cat-sight .icon-shape { -fx-fill: #F28DB6; }
+.cat-food  .icon-shape { -fx-fill: #F5B062; }
+.cat-cafe  .icon-shape { -fx-fill: #B79AF5; }
+.cat-stay  .icon-shape { -fx-fill: #6FD39A; }
+.cat-move  .icon-shape { -fx-fill: #8AB0FF; }
+.cat-shop  .icon-shape { -fx-fill: #E3B651; }
+.cat-etc   .icon-shape { -fx-fill: #A9B4C4; }
+
+/* ---- 고정 색을 쓰던 부분 ---- */
+
+.scroll-bar .thumb {
+    -fx-background-color: #344157;
+}
+
+.scroll-bar .thumb:hover {
+    -fx-background-color: #46566F;
+}
+
+.map-panel {
+    -fx-background-color: #121923;
+}
+
+.map-toggle-track {
+    -fx-background-color: #3A4658;
+}
+
+.map-toggle-track-on {
+    -fx-background-color: -ts-primary;
+}
+
+.context-menu,
+.combo-box-popup > .list-view,
+.date-picker-popup,
+.search-results {
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.5), 18, 0, 0, 6);
+}

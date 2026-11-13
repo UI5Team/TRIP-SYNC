@@ -118,15 +118,57 @@ public class MonthCalendar extends VBox {
 
     private void shift(int amount) {
         if (mode == Mode.MONTH) {
-            visibleMonth = visibleMonth.plusMonths(amount);
-        } else if (mode == Mode.WEEK) {
-            select(selected.plusWeeks(amount));
-            return;
-        } else {
-            select(selected.plusDays(amount));
+            YearMonth target = visibleMonth.plusMonths(amount);
+            if (monthInRange(target)) {
+                visibleMonth = target;
+                render();
+            }
             return;
         }
-        render();
+
+        // 일 / 주 보기에서는 여행 기간 밖으로 나가지 않는다. 월 보기에서 비활성인 날짜에
+        // 버튼으로는 들어갈 수 있던 문제를 막는다.
+        LocalDate target = clampToRange(mode == Mode.WEEK
+                ? selected.plusWeeks(amount)
+                : selected.plusDays(amount));
+        if (!target.equals(selected)) {
+            select(target);
+        }
+    }
+
+    private boolean hasRange() {
+        return rangeStart != null && rangeEnd != null;
+    }
+
+    private LocalDate clampToRange(LocalDate date) {
+        if (!hasRange()) {
+            return date;
+        }
+        if (date.isBefore(rangeStart)) {
+            return rangeStart;
+        }
+        return date.isAfter(rangeEnd) ? rangeEnd : date;
+    }
+
+    private boolean monthInRange(YearMonth month) {
+        return !hasRange()
+                || (!month.isBefore(YearMonth.from(rangeStart)) && !month.isAfter(YearMonth.from(rangeEnd)));
+    }
+
+    private void updateNavButtons() {
+        boolean canPrev = true;
+        boolean canNext = true;
+        if (hasRange()) {
+            if (mode == Mode.MONTH) {
+                canPrev = visibleMonth.isAfter(YearMonth.from(rangeStart));
+                canNext = visibleMonth.isBefore(YearMonth.from(rangeEnd));
+            } else {
+                canPrev = selected.isAfter(rangeStart);
+                canNext = selected.isBefore(rangeEnd);
+            }
+        }
+        prevButton.setDisable(!canPrev);
+        nextButton.setDisable(!canNext);
     }
 
     private void select(LocalDate date) {
@@ -148,6 +190,7 @@ public class MonthCalendar extends VBox {
         monthLabel.setText(mode == Mode.DAY
                 ? selected.getYear() + "년 " + selected.getMonthValue() + "월 " + selected.getDayOfMonth() + "일"
                 : visibleMonth.getYear() + "년 " + visibleMonth.getMonthValue() + "월");
+        updateNavButtons();
 
         dayGrid.getChildren().clear();
         if (!showGrid) {

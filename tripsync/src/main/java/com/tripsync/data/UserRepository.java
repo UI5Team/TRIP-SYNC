@@ -113,32 +113,11 @@ public final class UserRepository {
     }
 
     private static String getSetting(String key) {
-        String sql = "SELECT setting_value FROM app_setting WHERE setting_key = ?";
-
-        try (PreparedStatement ps = Database.connection().prepareStatement(sql)) {
-            ps.setString(1, key);
-            try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? rs.getString(1) : null;
-            }
-        } catch (SQLException e) {
-            throw new DataAccessException("설정값을 읽지 못했습니다: " + key, e);
-        }
+        return SettingRepository.get(key);
     }
 
     private static void putSetting(String key, String value) {
-
-        String sql = """
-                INSERT INTO app_setting (setting_key, setting_value) VALUES (?, ?)
-                ON CONFLICT(setting_key) DO UPDATE SET setting_value = excluded.setting_value
-                """;
-
-        try (PreparedStatement ps = Database.connection().prepareStatement(sql)) {
-            ps.setString(1, key);
-            ps.setString(2, value);
-            ps.executeUpdate();
-        } catch (SQLException e) {
-            throw new DataAccessException("설정값을 저장하지 못했습니다: " + key, e);
-        }
+        SettingRepository.put(key, value);
     }
 
     static boolean isUniqueViolation(SQLException e) {

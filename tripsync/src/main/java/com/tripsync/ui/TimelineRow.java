@@ -71,8 +71,7 @@ public class TimelineRow extends HBox {
     }
 
     private Region buildIcon(ScheduleItem item) {
-        Label glyph = new Label(item.category().icon());
-        glyph.getStyleClass().add("timeline-icon-glyph");
+        IconView glyph = Icons.of(Icons.forCategory(item.category()), 17);
 
         StackPane chip = new StackPane(glyph);
         chip.getStyleClass().addAll("timeline-icon", item.category().styleClass());

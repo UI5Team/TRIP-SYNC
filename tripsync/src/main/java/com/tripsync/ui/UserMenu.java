@@ -61,6 +61,7 @@ public class UserMenu extends MenuButton {
         dialog.setTitle("새 프로필 추가");
         dialog.setHeaderText("초대 코드 참여를 시연하기 위한 로컬 프로필입니다.");
         dialog.setContentText("표시 이름:");
+        Theme.styleDialog(dialog.getDialogPane());
 
         dialog.showAndWait().ifPresent(rawName -> {
             String name = rawName.trim();
