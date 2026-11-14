@@ -1,20 +1,23 @@
 package com.tripsync.ui;
 
-import java.util.List;
 import java.util.Optional;
 
 import com.tripsync.data.DataAccessException;
 import com.tripsync.data.UserRepository;
 import com.tripsync.model.AppUser;
-import com.tripsync.nav.AppContext;
-import com.tripsync.nav.Route;
-import com.tripsync.nav.Router;
+import com.tripsync.nav.Session;
 
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
-import javafx.scene.control.TextInputDialog;
 
+/**
+ * 상단바 오른쪽의 계정 메뉴. 로그인한 이름을 보여 주고 로그아웃할 수 있다.
+ *
+ * 예전에는 여기서 프로필을 자유롭게 바꿀 수 있었지만, 그러면 비밀번호를 거치지 않고 다른
+ * 사람의 모임을 볼 수 있으므로 로그인 기능과 함께 없앴다. 다른 계정으로 시연하려면
+ * 로그아웃한 뒤 그 계정으로 로그인한다.
+ */
 public class UserMenu extends MenuButton {
 
     public UserMenu() {
@@ -23,57 +26,26 @@ public class UserMenu extends MenuButton {
     }
 
     public final void refresh() {
-        List<AppUser> users;
         Optional<AppUser> current;
         try {
-            users = UserRepository.findAll();
             current = UserRepository.currentUser();
-        } catch (DataAccessException | IllegalStateException e) {
-            setText("프로필 오류");
+        } catch (DataAccessException e) {
+            setText("계정 오류");
             return;
         }
 
-        setText("  " + current.map(AppUser::displayName).orElse("프로필 없음") + "  ");
         getItems().clear();
+        setText("  " + current.map(AppUser::displayName).orElse("로그인 필요") + "  ");
 
-        for (AppUser user : users) {
-            MenuItem item = new MenuItem(user.displayName());
-            item.setOnAction(e -> switchUser(user));
-            getItems().add(item);
-        }
-
-        getItems().add(new SeparatorMenuItem());
-
-        MenuItem addItem = new MenuItem("＋ 새 프로필 추가");
-        addItem.setOnAction(e -> addUser());
-        getItems().add(addItem);
-    }
-
-    private void switchUser(AppUser user) {
-        UserRepository.setCurrentUser(user.id());
-        AppContext.clear();
-        Router.resetTo(Route.GROUP_LIST, null);
-        Toast.success(user.displayName() + " 프로필로 전환했습니다.");
-    }
-
-    private void addUser() {
-        TextInputDialog dialog = new TextInputDialog();
-        dialog.setTitle("새 프로필 추가");
-        dialog.setHeaderText("초대 코드 참여를 시연하기 위한 로컬 프로필입니다.");
-        dialog.setContentText("표시 이름:");
-        Theme.styleDialog(dialog.getDialogPane());
-
-        dialog.showAndWait().ifPresent(rawName -> {
-            String name = rawName.trim();
-            if (name.isEmpty()) {
-                Toast.warn("이름을 입력해 주세요.");
-                return;
-            }
-            try {
-                switchUser(UserRepository.insert(name));
-            } catch (DataAccessException e) {
-                Toast.warn(e.getMessage());
-            }
+        current.ifPresent(user -> {
+            MenuItem account = new MenuItem("@" + user.loginId() + " 으로 로그인됨");
+            account.setDisable(true);
+            getItems().addAll(account, new SeparatorMenuItem());
         });
+
+        MenuItem logout = new MenuItem("로그아웃");
+        logout.setId("logoutItem");
+        logout.setOnAction(e -> Session.logout());
+        getItems().add(logout);
     }
 }

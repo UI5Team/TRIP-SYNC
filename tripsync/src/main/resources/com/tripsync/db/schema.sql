@@ -1,9 +1,14 @@
 PRAGMA foreign_keys = ON;
 
+-- login_id / password_* 는 로그인 기능에서 추가됐다. 예전 DB 파일에는 Database.migrate() 가
+-- 열을 덧붙이고, 아이디 중복을 막는 인덱스(idx_user_login)도 거기서 만든다.
 CREATE TABLE IF NOT EXISTS app_user (
-    user_id      INTEGER PRIMARY KEY AUTOINCREMENT,
-    display_name TEXT    NOT NULL UNIQUE,
-    created_at   TEXT    NOT NULL
+    user_id       INTEGER PRIMARY KEY AUTOINCREMENT,
+    login_id      TEXT,
+    display_name  TEXT    NOT NULL UNIQUE,
+    password_hash TEXT,
+    password_salt TEXT,
+    created_at    TEXT    NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS app_setting (

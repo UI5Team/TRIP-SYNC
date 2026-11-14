@@ -1744,3 +1744,96 @@
 .field-error:focused {
     -fx-border-color: -ts-danger;
 }
+
+/* ---------------------------------------------------------------
+   로그인 · 회원가입 화면
+   --------------------------------------------------------------- */
+
+.login-page {
+    -fx-background-color: -ts-bg;
+}
+
+.login-scroll,
+.login-scroll > .viewport {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
+/* 세로 가운데 정렬. 아래 여백을 조금 더 줘서 눈으로 보기에 가운데(약간 위)에 오게 한다. */
+.login-outer {
+    -fx-padding: 32 24 56 24;
+}
+
+.login-brand {
+    -fx-font-size: 28px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -ts-primary-text;
+}
+
+.login-card {
+    -fx-padding: 22 26 20 26;
+}
+
+.login-tabs .segment {
+    -fx-font-size: 13px;
+    -fx-padding: 8 0 8 0;
+}
+
+.login-submit {
+    -fx-font-size: 14px;
+    -fx-padding: 11 18 11 18;
+}
+
+.form-error {
+    -fx-background-color: -ts-danger-soft;
+    -fx-background-radius: 9;
+    -fx-text-fill: -ts-danger;
+    -fx-font-size: 12.5px;
+    -fx-padding: 9 12 9 12;
+}
+
+.link-button {
+    -fx-background-color: transparent;
+    -fx-text-fill: -ts-primary-text;
+    -fx-font-size: 12.5px;
+    -fx-font-weight: bold;
+    -fx-padding: 2 4 2 4;
+    -fx-cursor: hand;
+}
+
+.link-button:hover {
+    -fx-underline: true;
+}
+
+.check-box {
+    -fx-text-fill: -ts-ink-soft;
+    -fx-font-size: 12.5px;
+    -fx-cursor: hand;
+}
+
+.check-box > .box {
+    -fx-background-color: -ts-surface;
+    -fx-background-radius: 5;
+    -fx-border-color: -ts-line-strong;
+    -fx-border-radius: 5;
+    -fx-padding: 3;
+}
+
+.check-box:focused > .box,
+.check-box:hover > .box {
+    -fx-border-color: -ts-primary;
+}
+
+.check-box:selected > .box {
+    -fx-background-color: -ts-primary;
+    -fx-border-color: -ts-primary;
+}
+
+.check-box > .box > .mark {
+    -fx-background-color: transparent;
+}
+
+.check-box:selected > .box > .mark {
+    -fx-background-color: white;
+}

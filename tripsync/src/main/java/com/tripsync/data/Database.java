@@ -7,8 +7,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.HashSet;
+import java.util.Set;
 
 public final class Database {
 
@@ -37,6 +40,7 @@ public final class Database {
             }
 
             applySchema();
+            migrate();
 
         } catch (SQLException | IOException e) {
             throw new DataAccessException(
@@ -84,6 +88,38 @@ public final class Database {
                 }
             }
         }
+    }
+
+    /**
+     * 예전 버전이 만든 DB 파일을 지금 구조로 맞춘다. schema.sql 은 CREATE TABLE IF NOT EXISTS 라서
+     * 이미 있는 테이블에는 새 열이 생기지 않기 때문이다. 몇 번을 실행해도 결과가 같다.
+     */
+    private static void migrate() throws SQLException {
+        Set<String> userColumns = columnsOf("app_user");
+        try (Statement statement = connection.createStatement()) {
+            if (!userColumns.contains("login_id")) {
+                statement.execute("ALTER TABLE app_user ADD COLUMN login_id TEXT");
+            }
+            if (!userColumns.contains("password_hash")) {
+                statement.execute("ALTER TABLE app_user ADD COLUMN password_hash TEXT");
+            }
+            if (!userColumns.contains("password_salt")) {
+                statement.execute("ALTER TABLE app_user ADD COLUMN password_salt TEXT");
+            }
+            // ALTER TABLE 로는 UNIQUE 를 붙일 수 없어서 인덱스로 아이디 중복을 막는다 (NULL 은 여러 개 허용).
+            statement.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_user_login ON app_user(login_id)");
+        }
+    }
+
+    private static Set<String> columnsOf(String table) throws SQLException {
+        Set<String> columns = new HashSet<>();
+        try (Statement statement = connection.createStatement();
+             ResultSet rs = statement.executeQuery("PRAGMA table_info(" + table + ")")) {
+            while (rs.next()) {
+                columns.add(rs.getString("name"));
+            }
+        }
+        return columns;
     }
 
     private static String readSchema() {

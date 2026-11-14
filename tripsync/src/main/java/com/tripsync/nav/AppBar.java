@@ -3,7 +3,7 @@ package com.tripsync.nav;
 import com.tripsync.ui.IconView;
 import com.tripsync.ui.Icons;
 import com.tripsync.ui.SearchBox;
-import com.tripsync.ui.Theme;
+import com.tripsync.ui.ThemeToggle;
 import com.tripsync.ui.Toast;
 import com.tripsync.ui.UserMenu;
 
@@ -59,7 +59,7 @@ public class AppBar extends HBox {
                 searchBox,
                 rightSpacer,
                 offlineBadge,
-                buildThemeToggle(),
+                new ThemeToggle(),
                 // 알림 기능은 구현 범위에서 제외했으므로 '안 읽은 알림' 빨간 점은 표시하지 않는다.
                 iconButton(Icons.Glyph.BELL, "알림",
                         () -> Toast.success("새로운 알림이 없습니다.")),
@@ -83,24 +83,6 @@ public class AppBar extends HBox {
         brand.setMaxWidth(BRAND_WIDTH);
         brand.setOnMouseClicked(e -> Router.resetTo(Route.GROUP_LIST, null));
         return brand;
-    }
-
-    /** 라이트 ↔ 다크 전환. 라이트일 때는 달, 다크일 때는 해 아이콘을 보여 준다. */
-    private StackPane buildThemeToggle() {
-        StackPane button = iconButton(Icons.Glyph.MOON, "", Theme::toggle);
-        button.setId("themeToggle");
-        IconView icon = (IconView) button.getChildren().get(0);
-        Tooltip tooltip = new Tooltip();
-        Tooltip.install(button, tooltip);
-
-        Runnable sync = () -> {
-            boolean dark = Theme.isDark();
-            icon.setGlyph(dark ? Icons.Glyph.SUN : Icons.Glyph.MOON);
-            tooltip.setText(dark ? "라이트 모드로 전환" : "다크 모드로 전환");
-        };
-        Theme.darkProperty().addListener((obs, old, now) -> sync.run());
-        sync.run();
-        return button;
     }
 
     private StackPane iconButton(Icons.Glyph glyph, String tooltip, Runnable action) {

@@ -27,7 +27,7 @@ public class PlaceholderController implements RoutedController {
 
     private static final Spec SETTINGS = new Spec(Icons.Glyph.SETTINGS, "설정",
             "앱 동작과 데이터 저장 방식을 바꾸는 화면입니다.",
-            List.of("기본 프로필 선택",
+            List.of("계정 정보 · 비밀번호 변경",
                     "주 시작 요일과 시간 표기 형식",
                     "로컬 데이터 내보내기 · 초기화"));
 
