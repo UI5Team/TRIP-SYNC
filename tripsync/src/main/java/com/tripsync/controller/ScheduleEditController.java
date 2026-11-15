@@ -215,12 +215,13 @@ public class ScheduleEditController implements RoutedController {
 
         try {
             if (editingId == null) {
+                // 추가한 사람은 서버가 로그인한 계정으로 채운다.
                 ScheduleRepository.create(new ScheduleItem(
-                        ScheduleItem.UNSAVED, trip.id(), date, time, placeName, category, memo));
+                        ScheduleItem.UNSAVED, trip.id(), date, time, placeName, category, memo, null));
                 Toast.success("일정을 추가했습니다. " + placeName);
             } else {
                 ScheduleRepository.update(new ScheduleItem(
-                        editingId, trip.id(), date, time, placeName, category, memo));
+                        editingId, trip.id(), date, time, placeName, category, memo, null));
                 Toast.success("일정을 수정했습니다. " + placeName);
             }
         } catch (DataAccessException e) {

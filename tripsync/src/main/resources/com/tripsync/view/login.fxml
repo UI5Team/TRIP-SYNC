@@ -99,10 +99,29 @@
                             <Label fx:id="switchHint" styleClass="card-meta" />
                             <Button fx:id="switchButton" styleClass="link-button" />
                         </HBox>
+
+                        <!-- 접속할 TripSync 서버. 서버에 닿지 않으면 자동으로 열린다. -->
+                        <VBox spacing="8" styleClass="server-row">
+                            <HBox alignment="CENTER" spacing="4">
+                                <Label styleClass="card-meta" text="서버" />
+                                <Label fx:id="serverLabel" styleClass="server-address" />
+                                <Button fx:id="serverEditButton" styleClass="link-button" text="변경" />
+                            </HBox>
+                            <VBox fx:id="serverBox" managed="false" spacing="7" visible="false">
+                                <HBox alignment="CENTER_LEFT" spacing="8">
+                                    <TextField fx:id="hostField" promptText="서버 주소 (예: 192.168.0.10)"
+                                               HBox.hgrow="ALWAYS" />
+                                    <TextField fx:id="portField" prefWidth="78" promptText="포트" />
+                                    <Button fx:id="serverSaveButton" minWidth="-Infinity" styleClass="button-secondary" text="연결 확인" />
+                                </HBox>
+                                <Label fx:id="serverStatus" styleClass="card-meta" wrapText="true"
+                                       text="서버를 켠 PC 의 주소와 포트를 입력하세요. 같은 PC 라면 localhost, 기본 포트는 7070 입니다." />
+                            </VBox>
+                        </VBox>
                     </VBox>
 
                     <Label styleClass="section-caption" wrapText="true"
-                           text="계정은 이 PC 의 tripsync.db 안에만 저장되고 서버로 전송하지 않습니다." />
+                           text="계정과 일정은 TripSync 서버에 저장되어 같은 서버에 접속한 친구들과 공유됩니다." />
                 </VBox>
             </VBox>
         </content>

@@ -16,9 +16,9 @@ public enum Route {
 
     WISHLIST("wishlist.fxml", "공동 위시리스트", true),
 
-    FRIENDS("placeholder.fxml", "친구", true),
+    FRIENDS("friends.fxml", "친구", true),
 
-    SETTINGS("placeholder.fxml", "설정", true);
+    SETTINGS("settings.fxml", "설정", true);
 
     private static final String VIEW_DIR = "/com/tripsync/view/";
 

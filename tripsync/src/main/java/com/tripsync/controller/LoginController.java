@@ -3,6 +3,8 @@ package com.tripsync.controller;
 import java.util.Optional;
 import java.util.function.Consumer;
 
+import com.tripsync.client.Api;
+import com.tripsync.client.ServerConnection;
 import com.tripsync.data.DataAccessException;
 import com.tripsync.data.UserRepository;
 import com.tripsync.model.AppUser;
@@ -50,6 +52,14 @@ public class LoginController {
     @FXML private Label switchHint;
     @FXML private Button switchButton;
 
+    @FXML private Label serverLabel;
+    @FXML private Button serverEditButton;
+    @FXML private VBox serverBox;
+    @FXML private TextField hostField;
+    @FXML private TextField portField;
+    @FXML private Button serverSaveButton;
+    @FXML private Label serverStatus;
+
     private Mode mode = Mode.LOGIN;
     /** 이번 제출에서 첫 번째 오류 칸으로 포커스를 옮겼는지. */
     private boolean errorFocused;
@@ -67,11 +77,31 @@ public class LoginController {
         clearOnEdit(passwordField, passwordError);
         clearOnEdit(confirmField, confirmError);
 
+        serverEditButton.setOnAction(e -> show(serverBox, !serverBox.isVisible()));
+        serverSaveButton.setOnAction(e -> saveServerAddress());
+        hostField.setOnAction(e -> {
+            e.consume();   // Enter 가 로그인 버튼까지 누르지 않게
+            saveServerAddress();
+        });
+        portField.setOnAction(e -> {
+            e.consume();
+            saveServerAddress();
+        });
+        refreshServerLabel();
+
         setMode(Mode.LOGIN);
     }
 
     public void setOnSuccess(Consumer<AppUser> listener) {
         onSuccess = listener == null ? user -> { } : listener;
+    }
+
+    /** 시작할 때 생긴 문제(예: 서버에 닿지 않아 자동 로그인 실패)를 알린다. */
+    public void showNotice(String message) {
+        showFormError(message);
+        if (!Api.connection().isConnected()) {
+            show(serverBox, true);
+        }
     }
 
     /** 화면이 붙은 뒤 아이디 칸으로 포커스를 옮긴다. */
@@ -116,7 +146,10 @@ public class LoginController {
                 handleSignup();
             }
         } catch (DataAccessException e) {
-            showFormError(e.getMessage() + " 잠시 후 다시 시도해 주세요.");
+            showFormError(e.getMessage());
+            if (!Api.connection().isConnected()) {
+                show(serverBox, true);   // 서버에 닿지 않으면 주소를 바로 고칠 수 있게 연다
+            }
         }
     }
 
@@ -137,13 +170,7 @@ public class LoginController {
             return;
         }
 
-        char[] secret = password.toCharArray();
-        Optional<AppUser> user;
-        try {
-            user = UserRepository.authenticate(loginId, secret);
-        } finally {
-            Passwords.wipe(secret);
-        }
+        Optional<AppUser> user = Session.login(loginId, password, rememberCheck.isSelected());
 
         if (user.isEmpty()) {
             // 어느 쪽이 틀렸는지 알려주면 아이디가 있는지 알아낼 수 있으므로 함께 안내한다.
@@ -152,7 +179,7 @@ public class LoginController {
             passwordField.requestFocus();
             return;
         }
-        finish(user.get());
+        onSuccess.accept(user.get());
     }
 
     private void handleSignup() {
@@ -175,12 +202,7 @@ public class LoginController {
             return;
         }
 
-        char[] secret = textOf(passwordField).toCharArray();
-        try {
-            finish(UserRepository.register(loginId, name, secret));
-        } finally {
-            Passwords.wipe(secret);
-        }
+        onSuccess.accept(Session.register(loginId, name, textOf(passwordField), rememberCheck.isSelected()));
     }
 
     private boolean validateLoginId(String loginId) {
@@ -217,9 +239,46 @@ public class LoginController {
         return true;
     }
 
-    private void finish(AppUser user) {
-        Session.loggedIn(user, rememberCheck.isSelected());
-        onSuccess.accept(user);
+    // ---- 서버 주소 -----------------------------------------------------------------
+
+    private void refreshServerLabel() {
+        ServerConnection connection = Api.connection();
+        serverLabel.setText(connection.address());
+        hostField.setText(connection.host());
+        portField.setText(String.valueOf(connection.port()));
+    }
+
+    /** 입력한 주소로 접속해 보고, 되면 저장한다. */
+    private void saveServerAddress() {
+        String host = hostField.getText() == null ? "" : hostField.getText().trim();
+        int port;
+        try {
+            port = Integer.parseInt(portField.getText().trim());
+            if (port < 1 || port > 65535) {
+                throw new NumberFormatException();
+            }
+        } catch (NumberFormatException | NullPointerException e) {
+            serverStatus.setText("포트는 1~65535 사이의 숫자로 입력해 주세요. (기본값 7070)");
+            return;
+        }
+        if (host.isEmpty()) {
+            serverStatus.setText("서버 주소를 입력해 주세요. 서버를 이 PC 에서 켰다면 localhost 입니다.");
+            return;
+        }
+
+        ServerConnection probe = new ServerConnection(host, port);
+        try {
+            long ms = probe.ping();
+            Api.saveAddress(host, port);
+            Api.configure(host, port);
+            refreshServerLabel();
+            serverStatus.setText("연결됨 (" + ms + "ms). 이 주소를 저장했습니다.");
+            show(formError, false);
+        } catch (DataAccessException e) {
+            serverStatus.setText(e.getMessage());
+        } finally {
+            probe.close();
+        }
     }
 
     // ---- 오류 표시 ---------------------------------------------------------------

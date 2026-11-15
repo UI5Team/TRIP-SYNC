@@ -1,12 +1,15 @@
 package com.tripsync.model;
 
+import java.io.Serializable;
 import java.time.LocalDateTime;
 
 public record Group(long id,
                     String name,
                     String inviteCode,
                     LocalDateTime createdAt,
-                    int memberCount) {
+                    int memberCount) implements Serializable {
+
+    private static final long serialVersionUID = 1L;
 
     public static final long UNSAVED = -1L;
 

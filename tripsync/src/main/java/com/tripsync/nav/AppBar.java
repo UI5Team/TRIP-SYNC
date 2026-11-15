@@ -1,5 +1,7 @@
 package com.tripsync.nav;
 
+import com.tripsync.client.Api;
+import com.tripsync.client.ServerConnection;
 import com.tripsync.ui.IconView;
 import com.tripsync.ui.Icons;
 import com.tripsync.ui.SearchBox;
@@ -23,6 +25,8 @@ public class AppBar extends HBox {
     private final Button backButton;
     private final Label screenTitle;
     private final UserMenu userMenu;
+    private final Label connectionBadge = new Label();
+    private final Tooltip connectionTooltip = new Tooltip();
 
     public AppBar() {
         getStyleClass().add("app-bar");
@@ -44,10 +48,8 @@ public class AppBar extends HBox {
 
         SearchBox searchBox = new SearchBox();
 
-        Label offlineBadge = new Label("● 오프라인");
-        offlineBadge.getStyleClass().add("offline-badge");
-        offlineBadge.setTooltip(new Tooltip(
-                "인터넷 연결 없이 이 PC 안에만 저장됩니다. 외부 서버로 전송하지 않습니다."));
+        connectionBadge.getStyleClass().add("offline-badge");
+        connectionBadge.setTooltip(connectionTooltip);
 
         userMenu = new UserMenu();
 
@@ -58,7 +60,7 @@ public class AppBar extends HBox {
                 leftSpacer,
                 searchBox,
                 rightSpacer,
-                offlineBadge,
+                connectionBadge,
                 new ThemeToggle(),
                 // 알림 기능은 구현 범위에서 제외했으므로 '안 읽은 알림' 빨간 점은 표시하지 않는다.
                 iconButton(Icons.Glyph.BELL, "알림",
@@ -106,5 +108,20 @@ public class AppBar extends HBox {
         backButton.setVisible(backEnabled);
         backButton.setManaged(backEnabled);
         userMenu.refresh();
+        refreshConnection();
+    }
+
+    /** 서버 연결 상태. 화면을 옮길 때마다 다시 확인한다. */
+    private void refreshConnection() {
+        ServerConnection connection = Api.connection();
+        boolean connected = connection.isConnected();
+        connectionBadge.setText(connected ? "● 서버 연결됨" : "● 연결 끊김");
+        connectionBadge.getStyleClass().remove("connection-off");
+        if (!connected) {
+            connectionBadge.getStyleClass().add("connection-off");
+        }
+        connectionTooltip.setText(connected
+                ? "서버 " + connection.address() + " 에 연결되어 있습니다. 같은 서버에 접속한 친구들과 모임 · 일정이 공유됩니다."
+                : "서버 " + connection.address() + " 와 연결이 끊겼습니다. 다음 작업 때 다시 연결을 시도합니다.");
     }
 }

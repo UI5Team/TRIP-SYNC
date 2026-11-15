@@ -1837,3 +1837,72 @@
 .check-box:selected > .box > .mark {
     -fx-background-color: white;
 }
+
+/* ---------------------------------------------------------------
+   친구 · 설정 · 일정 공유
+   --------------------------------------------------------------- */
+
+.friend-row {
+    -fx-padding: 12 16 12 14;
+}
+
+.relation-status {
+    -fx-background-color: -ts-surface-sunk;
+    -fx-background-radius: 20;
+    -fx-text-fill: -ts-ink-soft;
+    -fx-font-size: 12px;
+    -fx-padding: 6 12 6 12;
+}
+
+.count-badge {
+    -fx-background-color: -ts-danger;
+    -fx-background-radius: 20;
+    -fx-text-fill: white;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-padding: 2 8 2 8;
+}
+
+.invite-menu {
+    -fx-background-color: -ts-primary-soft;
+    -fx-background-radius: 10;
+    -fx-text-fill: -ts-primary-strong;
+    -fx-font-weight: bold;
+    -fx-padding: 5 10 5 12;
+    -fx-cursor: hand;
+}
+
+.invite-menu > .label {
+    -fx-text-fill: -ts-primary-strong;
+}
+
+.invite-menu > .arrow-button > .arrow {
+    -fx-background-color: -ts-primary-strong;
+}
+
+.invite-menu:hover {
+    -fx-background-color: derive(-ts-primary-soft, -6%);
+}
+
+/* 공유된 일정 · 후보 장소를 누가 추가했는지 */
+.timeline-author,
+.wish-card-author {
+    -fx-font-size: 11px;
+    -fx-text-fill: -ts-primary-text;
+}
+
+.server-row {
+    -fx-padding: 4 0 0 0;
+}
+
+.server-address {
+    -fx-font-family: "Consolas", "D2Coding", monospace;
+    -fx-font-size: 12px;
+    -fx-text-fill: -ts-ink-soft;
+}
+
+/* 상단바 서버 연결 배지: 끊겼을 때 */
+.offline-badge.connection-off {
+    -fx-background-color: -ts-danger-soft;
+    -fx-text-fill: -ts-danger;
+}

@@ -1,5 +1,6 @@
 package com.tripsync.model;
 
+import java.io.Serializable;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -9,7 +10,9 @@ public record Trip(long id,
                    LocalDate startDate,
                    LocalDate endDate,
                    LocalDateTime updatedAt,
-                   int scheduleCount) {
+                   int scheduleCount) implements Serializable {
+
+    private static final long serialVersionUID = 1L;
 
     public static final long UNSAVED = -1L;
 

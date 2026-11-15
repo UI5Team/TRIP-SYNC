@@ -2,22 +2,25 @@ package com.tripsync.nav;
 
 import java.util.Optional;
 
+import com.tripsync.client.Api;
 import com.tripsync.data.DataAccessException;
 import com.tripsync.data.SettingRepository;
 import com.tripsync.data.UserRepository;
 import com.tripsync.model.AppUser;
+import com.tripsync.net.Messages.AuthResult;
+import com.tripsync.net.Op;
 
 /**
  * 로그인 상태.
  *
- * - 로그인하면 UserRepository 의 현재 사용자가 그 계정으로 바뀐다. 다른 화면은 지금처럼
- *   UserRepository.currentUserId() 만 쓰면 된다.
- * - '로그인 상태 유지' 를 켜면 계정 번호를 rememberedUserId 설정에 남겨, 다음 실행 때
- *   로그인 화면을 건너뛴다. 로그아웃하면 지운다.
+ * - 가입 · 로그인은 서버가 확인하고, 성공하면 로그인 토큰을 준다. 앱은 연결이 끊겼다가 다시
+ *   접속할 때 이 토큰으로 로그인 상태를 되살린다.
+ * - '로그인 상태 유지' 를 켜면 토큰을 이 PC 의 앱 설정에 남겨, 다음 실행 때 로그인 화면을 건너뛴다.
+ * - 로그아웃하면 서버의 토큰도 지운다.
  */
 public final class Session {
 
-    private static final String REMEMBER_KEY = "rememberedUserId";
+    private static final String REMEMBER_KEY = "rememberToken";
 
     private static Runnable onLogout;
 
@@ -29,47 +32,97 @@ public final class Session {
         onLogout = listener;
     }
 
-    /** '로그인 상태 유지' 로 저장된 계정이 있으면 그 계정으로 바로 로그인한다. */
+    public static boolean hasRememberedLogin() {
+        String token = SettingRepository.get(REMEMBER_KEY);
+        return token != null && !token.isBlank();
+    }
+
+    /** 아이디 · 비밀번호가 맞으면 로그인한다. 틀리면 비어 있다. 서버에 닿지 않으면 DataAccessException. */
+    public static Optional<AppUser> login(String loginId, String password, boolean remember) {
+        AuthResult result = Api.call(Op.AUTH_LOGIN, loginId, password);
+        if (result == null) {
+            return Optional.empty();
+        }
+        start(result, remember);
+        return Optional.of(result.user());
+    }
+
+    public static AppUser register(String loginId, String displayName, String password, boolean remember) {
+        AuthResult result = Api.call(Op.AUTH_REGISTER, loginId, displayName, password);
+        start(result, remember);
+        return result.user();
+    }
+
+    /**
+     * '로그인 상태 유지' 로 저장된 토큰이 있으면 그 계정으로 바로 로그인한다.
+     * 토큰이 만료됐으면 지우고, 서버에 닿지 않으면 로그인 화면에서 다시 시도하게 한다.
+     */
     public static Optional<AppUser> restore() {
+        String token = SettingRepository.get(REMEMBER_KEY);
+        if (token == null || token.isBlank()) {
+            return Optional.empty();
+        }
         try {
-            String raw = SettingRepository.get(REMEMBER_KEY);
-            if (raw == null || raw.isBlank()) {
+            AuthResult result = Api.call(Op.AUTH_RESUME, token);
+            if (result == null) {
+                SettingRepository.delete(REMEMBER_KEY);
                 return Optional.empty();
             }
-            Optional<AppUser> user = UserRepository.findById(Long.parseLong(raw))
-                    .filter(AppUser::hasAccount);
-            if (user.isPresent()) {
-                UserRepository.setCurrentUser(user.get().id());
-            } else {
-                SettingRepository.delete(REMEMBER_KEY);
-            }
-            return user;
-        } catch (NumberFormatException | DataAccessException e) {
+            start(result, true);
+            return Optional.of(result.user());
+        } catch (DataAccessException e) {
             return Optional.empty();
         }
     }
 
-    public static void loggedIn(AppUser user, boolean remember) {
-        AppContext.clear();
-        UserRepository.setCurrentUser(user.id());
-        if (remember) {
-            SettingRepository.put(REMEMBER_KEY, String.valueOf(user.id()));
-        } else {
-            SettingRepository.delete(REMEMBER_KEY);
-        }
-    }
-
     public static void logout() {
+        String token = Api.connection().sessionToken();
+        try {
+            if (token != null) {
+                Api.call(Op.AUTH_LOGOUT, token);
+            }
+        } catch (DataAccessException e) {
+            // 서버에 닿지 않아도 이 PC 에서는 로그아웃한다.
+        }
         try {
             SettingRepository.delete(REMEMBER_KEY);
-            UserRepository.clearCurrentUser();
         } catch (DataAccessException e) {
-            // 설정을 지우지 못해도 화면은 로그인 화면으로 돌아간다.
-            System.err.println("[경고] 로그아웃 정보를 저장하지 못했습니다: " + e.getMessage());
+            System.err.println("[경고] " + e.getMessage());
         }
+        Api.connection().setSessionToken(null);
+        UserRepository.clearCurrent();
         AppContext.clear();
         if (onLogout != null) {
             onLogout.run();
+        }
+    }
+
+    /**
+     * 다른 서버로 옮긴다. 지금 서버에서 로그아웃한 뒤 새 주소를 저장하고 로그인 화면으로 돌아간다
+     * (계정과 데이터는 서버마다 따로 있기 때문).
+     */
+    public static void switchServer(String host, int port) {
+        String token = Api.connection().sessionToken();
+        try {
+            if (token != null) {
+                Api.call(Op.AUTH_LOGOUT, token);
+            }
+        } catch (DataAccessException e) {
+            // 예전 서버에 닿지 않아도 옮긴다.
+        }
+        Api.saveAddress(host, port);
+        Api.configure(host, port);
+        logout();
+    }
+
+    private static void start(AuthResult result, boolean remember) {
+        AppContext.clear();
+        UserRepository.setCurrent(result.user());
+        Api.connection().setSessionToken(result.token());
+        if (remember) {
+            SettingRepository.put(REMEMBER_KEY, result.token());
+        } else {
+            SettingRepository.delete(REMEMBER_KEY);
         }
     }
 }

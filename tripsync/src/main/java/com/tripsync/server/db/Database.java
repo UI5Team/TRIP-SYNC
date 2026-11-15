@@ -1,4 +1,4 @@
-package com.tripsync.data;
+package com.tripsync.server.db;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -13,11 +13,21 @@ import java.sql.Statement;
 import java.util.HashSet;
 import java.util.Set;
 
+import com.tripsync.data.DataAccessException;
+
+/**
+ * 서버 DB (SQLite 파일 하나).
+ *
+ * 연결은 하나만 열고, 여러 앱이 동시에 접속해도 요청은 LOCK 으로 한 번에 하나씩 처리한다
+ * (ClientSession 참고). 모임 단위 여행 앱의 요청량에서는 이 방식으로 충분하고, 트랜잭션이
+ * 서로 섞이는 문제를 원천적으로 막는다.
+ */
 public final class Database {
 
+    /** 모든 DB 작업은 이 객체로 동기화한다. */
+    public static final Object LOCK = new Object();
+
     private static final String SCHEMA_RESOURCE = "/com/tripsync/db/schema.sql";
-    private static final String FOLDER_NAME = "TripSync";
-    private static final String FILE_NAME = "tripsync.db";
 
     private static Connection connection;
     private static Path databasePath;
@@ -25,13 +35,15 @@ public final class Database {
     private Database() {
     }
 
-    public static void init() {
+    public static void init(Path path) {
         if (connection != null) {
             return;
         }
         try {
-            databasePath = resolveDatabasePath();
-            Files.createDirectories(databasePath.getParent());
+            databasePath = path.toAbsolutePath();
+            if (databasePath.getParent() != null) {
+                Files.createDirectories(databasePath.getParent());
+            }
 
             connection = DriverManager.getConnection("jdbc:sqlite:" + databasePath);
 
@@ -43,8 +55,7 @@ public final class Database {
             migrate();
 
         } catch (SQLException | IOException e) {
-            throw new DataAccessException(
-                    "데이터베이스를 준비하지 못했습니다: " + databasePath, e);
+            throw new DataAccessException("데이터베이스를 준비하지 못했습니다: " + databasePath, e);
         }
     }
 
@@ -72,15 +83,10 @@ public final class Database {
         return databasePath;
     }
 
-    private static Path resolveDatabasePath() {
-        return Path.of(System.getProperty("user.home"), FOLDER_NAME, FILE_NAME);
-    }
-
     private static void applySchema() throws SQLException {
         String sql = readSchema();
 
         try (Statement statement = connection.createStatement()) {
-
             for (String rawStatement : stripComments(sql).split(";")) {
                 String trimmed = rawStatement.trim();
                 if (!trimmed.isEmpty()) {
@@ -95,19 +101,26 @@ public final class Database {
      * 이미 있는 테이블에는 새 열이 생기지 않기 때문이다. 몇 번을 실행해도 결과가 같다.
      */
     private static void migrate() throws SQLException {
-        Set<String> userColumns = columnsOf("app_user");
+        addColumnIfMissing("app_user", "login_id", "TEXT");
+        addColumnIfMissing("app_user", "password_hash", "TEXT");
+        addColumnIfMissing("app_user", "password_salt", "TEXT");
+        addColumnIfMissing("schedule_item", "created_by",
+                "INTEGER REFERENCES app_user(user_id) ON DELETE SET NULL");
+        addColumnIfMissing("wishlist_item", "created_by",
+                "INTEGER REFERENCES app_user(user_id) ON DELETE SET NULL");
+
         try (Statement statement = connection.createStatement()) {
-            if (!userColumns.contains("login_id")) {
-                statement.execute("ALTER TABLE app_user ADD COLUMN login_id TEXT");
-            }
-            if (!userColumns.contains("password_hash")) {
-                statement.execute("ALTER TABLE app_user ADD COLUMN password_hash TEXT");
-            }
-            if (!userColumns.contains("password_salt")) {
-                statement.execute("ALTER TABLE app_user ADD COLUMN password_salt TEXT");
-            }
             // ALTER TABLE 로는 UNIQUE 를 붙일 수 없어서 인덱스로 아이디 중복을 막는다 (NULL 은 여러 개 허용).
             statement.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_user_login ON app_user(login_id)");
+        }
+    }
+
+    private static void addColumnIfMissing(String table, String column, String definition) throws SQLException {
+        if (columnsOf(table).contains(column)) {
+            return;
+        }
+        try (Statement statement = connection.createStatement()) {
+            statement.execute("ALTER TABLE " + table + " ADD COLUMN " + column + " " + definition);
         }
     }
 

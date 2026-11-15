@@ -2,14 +2,17 @@ package com.tripsync;
 
 import java.io.IOException;
 import java.net.URL;
+import java.util.EnumSet;
+import java.util.Set;
 
+import com.tripsync.client.Api;
 import com.tripsync.controller.LoginController;
-import com.tripsync.data.DataAccessException;
-import com.tripsync.data.Database;
+import com.tripsync.data.UserRepository;
 import com.tripsync.nav.AppBar;
 import com.tripsync.nav.Route;
 import com.tripsync.nav.Router;
 import com.tripsync.nav.Session;
+import com.tripsync.net.Messages.Push;
 import com.tripsync.ui.Sidebar;
 import com.tripsync.ui.Theme;
 import com.tripsync.ui.Toast;
@@ -19,14 +22,12 @@ import javafx.application.Platform;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
-import javafx.scene.control.Alert;
-import javafx.scene.control.Label;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 
 /**
- * 앱 진입점.
+ * 앱(클라이언트) 진입점. 데이터는 TripSync 서버(server.ServerMain)에 있고, 앱은 서버에 접속해서 쓴다.
  *
  * 창 하나에 장면(Scene) 하나를 두고, 루트만 '로그인 화면' ↔ '앱 셸(상단바 + 사이드바 + 화면)'
  * 으로 바꿔 끼운다. 로그인할 때마다 셸을 새로 만들어 이전 사용자의 화면이 남지 않게 한다.
@@ -38,18 +39,20 @@ public class TripSyncApp extends Application {
     private static final double MIN_WIDTH = 1160;
     private static final double MIN_HEIGHT = 720;
 
+    /**
+     * 친구가 바꾼 내용이 오면 다시 그리는 화면. 입력 중인 내용이 있을 수 있는 화면(일정 편집,
+     * 모임 · 여행 만들기, 위시리스트 입력)은 새로 고치지 않고 알림만 보여 준다.
+     */
+    private static final Set<Route> LIVE_ROUTES = EnumSet.of(
+            Route.GROUP_LIST, Route.GROUP_DETAIL, Route.TRIP_DETAIL, Route.FRIENDS);
+
     private Scene scene;
 
     @Override
     public void start(Stage stage) {
-        try {
-            Database.init();
-            Theme.load();
-        } catch (DataAccessException e) {
-            showFatalError(e);
-            Platform.exit();
-            return;
-        }
+        Theme.load();
+        Api.configureFromSettings();
+        Api.setPushListener(push -> Platform.runLater(() -> onPush(push)));
 
         scene = new Scene(new StackPane(), 1360, 880);
         Theme.attach(scene);
@@ -59,10 +62,15 @@ public class TripSyncApp extends Application {
             Toast.success("로그아웃했습니다.");
         });
 
+        boolean remembered = Session.hasRememberedLogin();
         if (Session.restore().isPresent()) {
             showMain();
         } else {
-            showLogin();
+            LoginController login = showLogin();
+            if (remembered && !Api.connection().isConnected()) {
+                login.showNotice("서버(" + Api.connection().address() + ")에 연결할 수 없어 자동 로그인하지 못했습니다. "
+                        + "서버가 켜져 있는지 확인한 뒤 다시 로그인해 주세요.");
+            }
         }
 
         stage.setTitle("TripSync — 함께 만드는 여행 계획");
@@ -72,7 +80,7 @@ public class TripSyncApp extends Application {
         stage.show();
     }
 
-    private void showLogin() {
+    private LoginController showLogin() {
         URL location = TripSyncApp.class.getResource(LOGIN_VIEW);
         if (location == null) {
             throw new IllegalStateException("로그인 화면을 찾을 수 없습니다: " + LOGIN_VIEW);
@@ -88,6 +96,7 @@ public class TripSyncApp extends Application {
 
             scene.setRoot(withToastLayer(view));
             controller.focusFirstField();
+            return controller;
         } catch (IOException e) {
             throw new IllegalStateException("로그인 화면을 불러오지 못했습니다: " + LOGIN_VIEW, e);
         }
@@ -115,6 +124,21 @@ public class TripSyncApp extends Application {
         scene.setRoot(root);
     }
 
+    /** 서버 알림: 친구가 일정을 바꿈, 친구 요청을 받음, 모임에 초대됨 등. */
+    private void onPush(Push push) {
+        if (UserRepository.currentUser().isEmpty() || Router.currentRoute() == null) {
+            return;   // 로그인 화면
+        }
+        if (push.message() != null) {
+            Toast.success(push.message());
+        }
+        if (LIVE_ROUTES.contains(Router.currentRoute())) {
+            Router.reload();
+        } else {
+            Router.refreshChrome();
+        }
+    }
+
     /** 화면 위에 토스트 메시지가 뜰 층을 얹는다. */
     private static Parent withToastLayer(Parent content) {
         StackPane toastLayer = new StackPane();
@@ -124,21 +148,7 @@ public class TripSyncApp extends Application {
 
     @Override
     public void stop() {
-        Database.close();
-    }
-
-    private void showFatalError(Throwable error) {
-        Alert alert = new Alert(Alert.AlertType.ERROR);
-        alert.setTitle("TripSync 를 시작할 수 없습니다");
-        alert.setHeaderText("데이터 저장소를 준비하지 못했습니다.");
-
-        Label detail = new Label(error.getMessage()
-                + "\n\n저장 위치에 쓰기 권한이 있는지 확인한 뒤 다시 실행해 주세요.");
-        detail.setWrapText(true);
-        detail.setMaxWidth(420);
-        alert.getDialogPane().setContent(detail);
-
-        alert.showAndWait();
+        Api.close();
     }
 
     public static void main(String[] args) {

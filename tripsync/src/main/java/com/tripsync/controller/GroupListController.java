@@ -1,13 +1,13 @@
 package com.tripsync.controller;
 
 import java.util.List;
-import java.util.Optional;
 
 import com.tripsync.data.DataAccessException;
 import com.tripsync.data.GroupRepository;
 import com.tripsync.data.UserRepository;
 import com.tripsync.model.AppUser;
 import com.tripsync.model.Group;
+import com.tripsync.net.Messages.JoinResult;
 import com.tripsync.nav.Route;
 import com.tripsync.nav.RoutedController;
 import com.tripsync.nav.Router;
@@ -111,20 +111,20 @@ public class GroupListController implements RoutedController {
         }
 
         try {
-            Optional<Group> found = GroupRepository.findByInviteCode(code);
+            // 서버가 코드 확인과 참여를 한 번에 처리한다 (모임 번호만으로는 참여할 수 없다).
+            JoinResult result = GroupRepository.joinByCode(code);
 
-            if (found.isEmpty()) {
+            if (result == null) {
                 showJoinError("코드를 확인해 주세요. 해당 코드의 모임을 찾을 수 없습니다.");
                 return;
             }
 
-            Group group = found.get();
-            long userId = UserRepository.currentUserId();
+            Group group = result.group();
             String userName = UserRepository.currentUser()
                     .map(AppUser::displayName)
                     .orElse("나");
 
-            boolean newlyJoined = GroupRepository.join(group.id(), userId);
+            boolean newlyJoined = result.newlyJoined();
 
             inviteCodeField.clear();
             hideJoinError();
@@ -137,7 +137,7 @@ public class GroupListController implements RoutedController {
 
         } catch (DataAccessException e) {
 
-            showJoinError(e.getMessage() + " 잠시 후 다시 시도해 주세요.");
+            showJoinError(e.getMessage());
         }
     }
 

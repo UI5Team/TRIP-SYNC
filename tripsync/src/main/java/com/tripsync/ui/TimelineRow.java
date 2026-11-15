@@ -88,14 +88,15 @@ public class TimelineRow extends HBox {
         VBox texts = new VBox(1, title);
         texts.setAlignment(Pos.CENTER_LEFT);
 
-        if (item.hasMemo()) {
-            Label subtitle = new Label(item.memo());
-            subtitle.getStyleClass().add("timeline-subtitle");
-            texts.getChildren().add(subtitle);
-        } else {
-            Label subtitle = new Label(item.category().label());
-            subtitle.getStyleClass().add("timeline-subtitle");
-            texts.getChildren().add(subtitle);
+        Label subtitle = new Label(item.hasMemo() ? item.memo() : item.category().label());
+        subtitle.getStyleClass().add("timeline-subtitle");
+        texts.getChildren().add(subtitle);
+
+        // 공유된 일정에서 누가 넣었는지 보여 준다.
+        if (item.hasAuthor()) {
+            Label author = new Label(item.authorName() + " 님이 추가");
+            author.getStyleClass().add("timeline-author");
+            texts.getChildren().add(author);
         }
 
         HBox.setHgrow(texts, Priority.ALWAYS);

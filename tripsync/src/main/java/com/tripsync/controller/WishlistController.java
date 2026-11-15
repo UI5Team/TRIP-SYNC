@@ -204,6 +204,9 @@ public class WishlistController implements RoutedController {
         note.setWrapText(true);
         note.setMaxWidth(CARD_WIDTH - 32);
 
+        Label author = new Label(item.hasAuthor() ? item.authorName() + " 님이 추가" : "");
+        author.getStyleClass().add("wish-card-author");
+
         Button addToSchedule = new Button("일정에 추가");
         addToSchedule.getStyleClass().add("wish-card-button");
         addToSchedule.setMaxWidth(Double.MAX_VALUE);
@@ -221,7 +224,7 @@ public class WishlistController implements RoutedController {
         Region spacer = new Region();
         VBox.setVgrow(spacer, Priority.ALWAYS);
 
-        VBox card = new VBox(7, name, badge, note, spacer, actions);
+        VBox card = new VBox(7, name, badge, note, author, spacer, actions);
         card.getStyleClass().add("wish-card");
         card.setPrefWidth(CARD_WIDTH);
         card.setMinWidth(CARD_WIDTH);

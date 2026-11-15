@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<!--
+    친구 화면. 아이디로 찾아 요청 → 상대가 수락하면 친구.
+    친구는 초대 코드 없이 내 모임에 바로 초대할 수 있다.
+-->
+<ScrollPane fitToWidth="true" hbarPolicy="NEVER"
+            xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+            fx:controller="com.tripsync.controller.FriendsController">
+    <content>
+        <VBox spacing="22" styleClass="page">
+
+            <VBox spacing="5">
+                <Label styleClass="page-title" text="친구" />
+                <Label styleClass="page-subtitle" wrapText="true"
+                       text="친구를 맺으면 초대 코드 없이 내 모임에 바로 초대할 수 있고, 같은 모임의 일정이 서로의 화면에 함께 보입니다." />
+            </VBox>
+
+            <VBox spacing="10" styleClass="card">
+                <Label styleClass="field-label" text="아이디로 친구 찾기" />
+                <HBox alignment="CENTER_LEFT" spacing="10">
+                    <TextField fx:id="searchField" promptText="친구의 아이디 (예: seojun)" HBox.hgrow="ALWAYS" />
+                    <Button fx:id="searchButton" styleClass="button-primary" text="찾기" />
+                </HBox>
+                <Label fx:id="searchError" managed="false" styleClass="error-text" visible="false" wrapText="true" />
+                <VBox fx:id="searchResultBox" spacing="8" />
+            </VBox>
+
+            <VBox fx:id="incomingSection" spacing="10">
+                <HBox alignment="CENTER_LEFT" spacing="10">
+                    <Label styleClass="section-title" text="받은 친구 요청" />
+                    <Label fx:id="incomingCount" styleClass="count-badge" />
+                </HBox>
+                <VBox fx:id="incomingBox" spacing="8" />
+            </VBox>
+
+            <VBox spacing="10">
+                <HBox alignment="CENTER_LEFT" spacing="10">
+                    <Label styleClass="section-title" text="내 친구" />
+                    <Label fx:id="friendCount" styleClass="section-caption" />
+                </HBox>
+                <VBox fx:id="friendBox" spacing="8" />
+            </VBox>
+
+            <VBox fx:id="outgoingSection" spacing="10">
+                <HBox alignment="CENTER_LEFT" spacing="10">
+                    <Label styleClass="section-title" text="보낸 요청" />
+                    <Label fx:id="outgoingCount" styleClass="section-caption" />
+                </HBox>
+                <VBox fx:id="outgoingBox" spacing="8" />
+            </VBox>
+
+        </VBox>
+    </content>
+</ScrollPane>

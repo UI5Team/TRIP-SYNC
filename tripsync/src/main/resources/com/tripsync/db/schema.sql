@@ -1,7 +1,8 @@
 PRAGMA foreign_keys = ON;
 
--- login_id / password_* 는 로그인 기능에서 추가됐다. 예전 DB 파일에는 Database.migrate() 가
--- 열을 덧붙이고, 아이디 중복을 막는 인덱스(idx_user_login)도 거기서 만든다.
+-- 서버 DB 의 테이블 정의. 서버(ServerMain)가 시작할 때 자동으로 적용된다.
+-- 예전 버전이 만든 DB 파일에 없는 열(login_id, created_by 등)은 Database.migrate() 가 덧붙인다.
+
 CREATE TABLE IF NOT EXISTS app_user (
     user_id       INTEGER PRIMARY KEY AUTOINCREMENT,
     login_id      TEXT,
@@ -11,9 +12,26 @@ CREATE TABLE IF NOT EXISTS app_user (
     created_at    TEXT    NOT NULL
 );
 
+-- 로그인 토큰. 원문은 앱만 갖고 있고 서버에는 SHA-256 해시만 저장한다.
+CREATE TABLE IF NOT EXISTS login_token (
+    token_hash TEXT    PRIMARY KEY,
+    user_id    INTEGER NOT NULL REFERENCES app_user(user_id) ON DELETE CASCADE,
+    created_at TEXT    NOT NULL,
+    expires_at TEXT    NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS app_setting (
     setting_key   TEXT PRIMARY KEY,
     setting_value TEXT
+);
+
+-- 친구 관계. 요청한 사람 → 받은 사람 한 줄. 수락하면 status 가 ACCEPTED 가 된다.
+CREATE TABLE IF NOT EXISTS friendship (
+    requester_id INTEGER NOT NULL REFERENCES app_user(user_id) ON DELETE CASCADE,
+    addressee_id INTEGER NOT NULL REFERENCES app_user(user_id) ON DELETE CASCADE,
+    status       TEXT    NOT NULL,
+    created_at   TEXT    NOT NULL,
+    PRIMARY KEY (requester_id, addressee_id)
 );
 
 CREATE TABLE IF NOT EXISTS travel_group (
@@ -50,6 +68,7 @@ CREATE TABLE IF NOT EXISTS schedule_item (
     place_name   TEXT    NOT NULL,
     category     TEXT,
     memo         TEXT,
+    created_by   INTEGER REFERENCES app_user(user_id) ON DELETE SET NULL,
     created_at   TEXT    NOT NULL
 );
 
@@ -61,6 +80,7 @@ CREATE TABLE IF NOT EXISTS wishlist_item (
     place_name TEXT    NOT NULL,
     note       TEXT,
     category   TEXT,
+    created_by INTEGER REFERENCES app_user(user_id) ON DELETE SET NULL,
     created_at TEXT    NOT NULL
 );
 
