@@ -34,7 +34,8 @@
                                promptText="예: 우도 땅콩아이스크림" HBox.hgrow="ALWAYS" />
                     <ComboBox fx:id="categoryComboBox" prefWidth="130" />
                     <TextField fx:id="noteField" prefWidth="200" promptText="메모 (선택)" />
-                    <Button fx:id="addButton" styleClass="button-primary" text="＋ 추가" />
+                    <Button fx:id="locationButton" minWidth="-Infinity" styleClass="button-ghost" text="위치" />
+                    <Button fx:id="addButton" minWidth="-Infinity" styleClass="button-primary" text="＋ 추가" />
                 </HBox>
                 <Label fx:id="addErrorLabel" managed="false" styleClass="error-text" visible="false" />
             </VBox>

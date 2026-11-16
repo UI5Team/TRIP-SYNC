@@ -19,7 +19,7 @@
         <VBox spacing="5">
             <Label fx:id="headingLabel" styleClass="page-title" text="일정 추가" />
             <Label styleClass="page-subtitle"
-                   text="장소는 직접 입력합니다. 지도 검색 없이 장소명과 메모만으로 일정을 관리합니다." />
+                   text="장소명은 직접 입력하고, 위치는 '지도에서 찾기' 로 정할 수 있습니다." />
         </VBox>
 
         <VBox spacing="18" styleClass="card">
@@ -62,6 +62,18 @@
                 </VBox>
             </HBox>
             <Label fx:id="placeErrorLabel" managed="false" styleClass="error-text" visible="false" />
+
+            <VBox spacing="7">
+                <HBox alignment="CENTER_LEFT" spacing="6">
+                    <Label styleClass="field-label" text="위치" />
+                    <Label styleClass="field-optional" text="선택 · 정하면 지도에 핀과 동선으로 표시됩니다" />
+                </HBox>
+                <HBox alignment="CENTER_LEFT" spacing="10" styleClass="location-row">
+                    <Label fx:id="locationLabel" maxWidth="Infinity" styleClass="location-label" HBox.hgrow="ALWAYS" />
+                    <Button fx:id="pickLocationButton" minWidth="-Infinity" styleClass="button-secondary" text="지도에서 찾기" />
+                    <Button fx:id="clearLocationButton" minWidth="-Infinity" styleClass="button-ghost" text="지우기" />
+                </HBox>
+            </VBox>
 
             <VBox spacing="7">
                 <HBox alignment="CENTER_LEFT" spacing="6">

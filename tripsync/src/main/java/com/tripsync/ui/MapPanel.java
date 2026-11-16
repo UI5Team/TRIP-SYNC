@@ -1,89 +1,144 @@
 package com.tripsync.ui;
 
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Random;
+import java.util.Set;
+import java.util.function.Consumer;
 
 import com.tripsync.model.Category;
+import com.tripsync.model.GeoPoint;
 import com.tripsync.model.ScheduleItem;
+import com.tripsync.model.WishlistItem;
+import com.tripsync.ui.map.MapMarker;
+import com.tripsync.ui.map.TileMapView;
 import com.tripsync.util.Dates;
 
-import javafx.beans.InvalidationListener;
-import javafx.beans.WeakInvalidationListener;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
-import javafx.scene.canvas.Canvas;
-import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.control.Label;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.Pane;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
-import javafx.scene.text.Font;
-import javafx.scene.text.FontWeight;
-import javafx.scene.text.Text;
-import javafx.scene.text.TextAlignment;
 
+/**
+ * 여행 상세 오른쪽의 지도. 선택한 날의 일정을 번호 핀과 동선으로, 위시리스트 후보를 작은 원으로 보여 준다.
+ *
+ * 위치가 지정된 일정만 지도에 나온다. 위치가 없는 일정 수는 오른쪽 위에 알려 준다
+ * (일정 편집의 '지도에서 찾기' 로 위치를 정할 수 있다).
+ */
 public class MapPanel extends StackPane {
 
-    /**
-     * Canvas 는 CSS 를 따르지 않으므로 라이트 / 다크 색을 직접 들고 있다.
-     */
-    private record Palette(Color water, Color land, Color block, Color park, Color road,
-                           Color route, Color labelBg, Color labelInk, Color labelSub,
-                           Color shadow, Color pinRing) {
-    }
+    private final TileMapView map = new TileMapView();
+    private final Label missingLabel = new Label();
 
-    private static final Palette LIGHT = new Palette(
-            Color.web("#C6DFF5"), Color.web("#EDF2F7"), Color.web("#E2E9F1"), Color.web("#D8EBDA"),
-            Color.web("#FFFFFF"), Color.web("#2F6FED"), Color.web("#FFFFFF"), Color.web("#1B2538"),
-            Color.web("#7C8894"), Color.rgb(20, 40, 80, 0.16), Color.WHITE);
-
-    private static final Palette DARK = new Palette(
-            Color.web("#1B3550"), Color.web("#121923"), Color.web("#18212D"), Color.web("#16291D"),
-            Color.web("#232D3B"), Color.web("#6E9BFF"), Color.web("#232D3B"), Color.web("#E7ECF3"),
-            Color.web("#8F9BAD"), Color.rgb(0, 0, 0, 0.45), Color.web("#E7ECF3"));
-
-    /** 테마가 바뀌면 다시 그린다. 화면마다 새 MapPanel 이 생기므로 약한 참조로 등록한다. */
-    private final InvalidationListener themeListener = obs -> draw();
-
-    private final Canvas canvas = new Canvas();
-    private final Pane canvasHolder = new Pane(canvas);
-    private final Label emptyLabel = new Label("이 날짜에 표시할 장소가 없습니다");
-
-    private List<ScheduleItem> items = List.of();
+    private List<ScheduleItem> schedules = List.of();
+    private List<WishlistItem> wishes = List.of();
+    private Set<String> lastMarkerKeys = Set.of();
     private boolean showRoute = true;
-    private double zoom = 1.0;
+    private Consumer<Long> onScheduleSelected = id -> { };
 
     public MapPanel() {
         getStyleClass().add("map-panel");
 
-        canvas.widthProperty().bind(canvasHolder.widthProperty());
-        canvas.heightProperty().bind(canvasHolder.heightProperty());
-        canvas.widthProperty().addListener((obs, old, now) -> draw());
-        canvas.heightProperty().addListener((obs, old, now) -> draw());
+        missingLabel.getStyleClass().add("map-missing");
+        missingLabel.setVisible(false);
+        missingLabel.setTooltip(new Tooltip("일정 편집에서 '지도에서 찾기' 로 위치를 정하면 지도에 나타납니다."));
+        StackPane.setAlignment(missingLabel, Pos.TOP_RIGHT);
+        StackPane.setMargin(missingLabel, new Insets(14));
 
-        emptyLabel.getStyleClass().add("map-empty");
-        emptyLabel.setVisible(false);
+        map.setOnMarkerClicked(marker -> {
+            if (marker.kind() == MapMarker.Kind.SCHEDULE) {
+                onScheduleSelected.accept(marker.id());
+            }
+        });
 
-        getChildren().addAll(canvasHolder, emptyLabel, buildZoomControls(), buildRouteToggle());
-        StackPane.setAlignment(emptyLabel, Pos.CENTER);
-
-        Theme.darkProperty().addListener(new WeakInvalidationListener(themeListener));
+        getChildren().addAll(map, buildZoomControls(), buildRouteToggle(), missingLabel);
     }
 
-    private static Palette palette() {
-        return Theme.isDark() ? DARK : LIGHT;
-    }
-
+    /** 선택한 날의 일정 (타임라인과 같은 순서). */
     public void setItems(List<ScheduleItem> scheduleItems) {
-        items = scheduleItems == null ? List.of() : scheduleItems;
-        emptyLabel.setVisible(items.isEmpty());
-        draw();
+        schedules = scheduleItems == null ? List.of() : scheduleItems;
+        rebuild();
+    }
+
+    /** 위시리스트 후보 (위치가 있는 것만 표시된다). */
+    public void setWishes(List<WishlistItem> wishlistItems) {
+        wishes = wishlistItems == null ? List.of() : wishlistItems;
+        rebuild();
+    }
+
+    public void setOnScheduleSelected(Consumer<Long> listener) {
+        onScheduleSelected = listener == null ? id -> { } : listener;
+    }
+
+    /** 타임라인에서 고른 일정을 지도에서도 강조하고, 화면 밖이면 그쪽으로 옮긴다. */
+    public void select(Long scheduleId) {
+        map.setSelected(scheduleId);
+        if (scheduleId == null) {
+            return;
+        }
+        for (ScheduleItem item : schedules) {
+            if (item.id() == scheduleId && item.hasLocation()) {
+                map.centerOn(item.location(), Math.max(map.zoom(), 14));
+            }
+        }
+    }
+
+    private void rebuild() {
+        List<MapMarker> markers = new ArrayList<>();
+        List<GeoPoint> route = new ArrayList<>();
+        Set<String> keys = new HashSet<>();
+        int missing = 0;
+
+        for (WishlistItem wish : wishes) {
+            if (wish.hasLocation()) {
+                markers.add(new MapMarker(wish.id(), MapMarker.Kind.WISH, wish.location(),
+                        wish.placeName(), "후보", colorOf(wish.category()), 0));
+                keys.add("w" + wish.id());
+            }
+        }
+        for (int i = 0; i < schedules.size(); i++) {
+            ScheduleItem item = schedules.get(i);
+            if (!item.hasLocation()) {
+                missing++;
+                continue;
+            }
+            String time = item.hasTime() ? Dates.time(item.time()) : "시간 미정";
+            markers.add(new MapMarker(item.id(), MapMarker.Kind.SCHEDULE, item.location(),
+                    item.placeName(), time, colorOf(item.category()), i + 1));
+            route.add(item.location());
+            keys.add("s" + item.id());
+        }
+
+        map.setMarkers(markers);
+        map.setRoute(route);
+        map.setRouteVisible(showRoute);
+
+        boolean noSchedulePins = route.isEmpty();
+        map.setEmptyMessage(noSchedulePins
+                ? (schedules.isEmpty()
+                    ? "이 날짜에 표시할 일정이 없습니다"
+                    : "위치가 지정된 일정이 없습니다. 일정 편집의 '지도에서 찾기' 로 장소를 정해 보세요.")
+                : null);
+
+        missingLabel.setText("위치 미지정 일정 " + missing + "개");
+        missingLabel.setVisible(missing > 0 && !noSchedulePins);
+
+        // 보여 줄 장소가 바뀌었을 때만 지도를 다시 맞춘다 (필터 전환 등에서 사용자가 옮긴 위치를 지킨다).
+        if (!keys.equals(lastMarkerKeys)) {
+            lastMarkerKeys = keys;
+            map.fitToMarkers();
+        }
     }
 
     private VBox buildZoomControls() {
-        VBox box = new VBox(1, zoomButton("＋", 0.2), zoomButton("－", -0.2), zoomButton("⊙", 0));
+        VBox box = new VBox(1,
+                zoomButton("＋", "확대", () -> map.zoomBy(1)),
+                zoomButton("－", "축소", () -> map.zoomBy(-1)),
+                zoomButton("⊙", "모든 장소가 보이게", map::fitToMarkers));
         box.getStyleClass().add("map-zoom");
         StackPane.setAlignment(box, Pos.TOP_LEFT);
         StackPane.setMargin(box, new Insets(14));
@@ -91,16 +146,14 @@ public class MapPanel extends StackPane {
         return box;
     }
 
-    private Label zoomButton(String text, double delta) {
+    private Label zoomButton(String text, String tooltip, Runnable action) {
         Label button = new Label(text);
         button.getStyleClass().add("map-zoom-button");
         button.setAlignment(Pos.CENTER);
         button.setMinSize(34, 34);
         button.setPrefSize(34, 34);
-        button.setOnMouseClicked(e -> {
-            zoom = delta == 0 ? 1.0 : Math.max(0.6, Math.min(1.8, zoom + delta));
-            draw();
-        });
+        button.setTooltip(new Tooltip(tooltip));
+        button.setOnMouseClicked(e -> action.run());
         return button;
     }
 
@@ -136,186 +189,13 @@ public class MapPanel extends StackPane {
                 knob.getStyleClass().add("map-toggle-knob-on");
             }
             StackPane.setAlignment(knob, showRoute ? Pos.CENTER_RIGHT : Pos.CENTER_LEFT);
-            draw();
+            map.setRouteVisible(showRoute);
         });
         return toggle;
     }
 
-    private void draw() {
-        double w = canvas.getWidth();
-        double h = canvas.getHeight();
-        if (w <= 0 || h <= 0) {
-            return;
-        }
-
-        GraphicsContext g = canvas.getGraphicsContext2D();
-        g.clearRect(0, 0, w, h);
-
-        drawBase(g, w, h);
-
-        if (items.isEmpty()) {
-            return;
-        }
-
-        double[][] points = layout(w, h);
-
-        if (showRoute && points.length > 1) {
-            drawRoute(g, points);
-        }
-        for (int i = 0; i < points.length; i++) {
-            drawPin(g, points[i][0], points[i][1], i + 1, items.get(i));
-        }
-        for (int i = 0; i < points.length; i++) {
-            drawLabel(g, points[i][0], points[i][1], items.get(i), w);
-        }
-    }
-
-    private void drawBase(GraphicsContext g, double w, double h) {
-        Palette c = palette();
-        g.setFill(c.land());
-        g.fillRect(0, 0, w, h);
-
-        Random random = new Random(20261031L);
-        double step = 54 * zoom;
-
-        g.setFill(c.block());
-        for (double y = -step; y < h + step; y += step) {
-            for (double x = -step; x < w + step; x += step) {
-                if (random.nextInt(10) < 6) {
-                    double pad = 5 + random.nextInt(6);
-                    g.fillRoundRect(x + pad, y + pad, step - pad * 2, step - pad * 2, 5, 5);
-                }
-            }
-        }
-
-        g.setFill(c.park());
-        g.fillRoundRect(w * 0.70, h * 0.60, w * 0.22, h * 0.26, 16, 16);
-        g.fillRoundRect(w * 0.06, h * 0.08, w * 0.14, h * 0.16, 14, 14);
-
-        g.setStroke(c.water());
-        g.setLineWidth(22 * zoom);
-        g.beginPath();
-        g.moveTo(-20, h * 0.26);
-        g.bezierCurveTo(w * 0.28, h * 0.12, w * 0.34, h * 0.52, w * 0.52, h * 0.44);
-        g.bezierCurveTo(w * 0.72, h * 0.35, w * 0.82, h * 0.16, w + 20, h * 0.20);
-        g.stroke();
-
-        g.setStroke(c.road());
-        g.setLineWidth(7 * zoom);
-        for (double y = h * 0.18; y < h; y += h * 0.22) {
-            g.strokeLine(0, y, w, y + 12);
-        }
-        for (double x = w * 0.14; x < w; x += w * 0.19) {
-            g.strokeLine(x, 0, x - 16, h);
-        }
-    }
-
-    private double[][] layout(double w, double h) {
-        int n = items.size();
-        double[][] points = new double[n][2];
-
-        double marginX = Math.min(130, w * 0.18);
-        double marginY = Math.min(90, h * 0.20);
-        double usableW = Math.max(40, w - marginX * 2);
-        double usableH = Math.max(40, h - marginY * 2);
-
-        for (int i = 0; i < n; i++) {
-            double t = n == 1 ? 0.5 : (double) i / (n - 1);
-            Random seeded = new Random(items.get(i).id() * 7919L);
-            double wobbleX = (seeded.nextDouble() - 0.5) * usableW * 0.12;
-            double wobbleY = (seeded.nextDouble() - 0.5) * usableH * 0.10;
-
-            double x = marginX + usableW * t + wobbleX;
-            double y = marginY + usableH * (0.5 + 0.38 * Math.sin(t * Math.PI * 1.35 + 0.4)) + wobbleY;
-
-            points[i][0] = clamp(x, marginX * 0.5, w - marginX * 0.5);
-            points[i][1] = clamp(y, marginY * 0.6, h - marginY * 0.6);
-        }
-        return points;
-    }
-
-    private double clamp(double value, double min, double max) {
-        return Math.max(min, Math.min(max, value));
-    }
-
-    private void drawRoute(GraphicsContext g, double[][] points) {
-        g.setStroke(palette().route());
-        g.setLineWidth(3.4);
-        g.setLineDashes(9, 7);
-        g.beginPath();
-        g.moveTo(points[0][0], points[0][1]);
-        for (int i = 1; i < points.length; i++) {
-            double midX = (points[i - 1][0] + points[i][0]) / 2;
-            g.bezierCurveTo(midX, points[i - 1][1], midX, points[i][1], points[i][0], points[i][1]);
-        }
-        g.stroke();
-        g.setLineDashes(null);
-    }
-
-    private void drawPin(GraphicsContext g, double x, double y, int number, ScheduleItem item) {
-        double r = 15;
-        Palette c = palette();
-        g.setFill(c.shadow());
-        g.fillOval(x - r + 1, y - r + 3, r * 2, r * 2);
-
-        g.setFill(pinColor(item.category()));
-        g.fillOval(x - r, y - r, r * 2, r * 2);
-
-        g.setStroke(c.pinRing());
-        g.setLineWidth(2.5);
-        g.strokeOval(x - r, y - r, r * 2, r * 2);
-
-        g.setFill(Color.WHITE);
-        g.setFont(Font.font("Malgun Gothic", FontWeight.BOLD, 13));
-        g.setTextAlign(TextAlignment.CENTER);
-        g.setTextBaseline(javafx.geometry.VPos.CENTER);
-        g.fillText(String.valueOf(number), x, y + 0.5);
-    }
-
-    private void drawLabel(GraphicsContext g, double x, double y, ScheduleItem item, double canvasWidth) {
-        String title = item.placeName();
-        String sub = item.hasTime() ? Dates.time(item.time()) : "시간 미정";
-
-        Font titleFont = Font.font("Malgun Gothic", FontWeight.BOLD, 12);
-        Font subFont = Font.font("Malgun Gothic", 11);
-
-        double titleWidth = textWidth(title, titleFont);
-        double subWidth = textWidth(sub, subFont);
-        double boxW = Math.max(titleWidth, subWidth) + 22;
-        double boxH = 42;
-
-        double boxX = x + 20;
-        if (boxX + boxW > canvasWidth - 8) {
-            boxX = x - 20 - boxW;
-        }
-        double boxY = y - boxH / 2;
-
-        Palette c = palette();
-        g.setFill(c.shadow());
-        g.fillRoundRect(boxX + 1, boxY + 2, boxW, boxH, 10, 10);
-
-        g.setFill(c.labelBg());
-        g.fillRoundRect(boxX, boxY, boxW, boxH, 10, 10);
-
-        g.setTextAlign(TextAlignment.LEFT);
-        g.setTextBaseline(javafx.geometry.VPos.CENTER);
-
-        g.setFill(c.labelInk());
-        g.setFont(titleFont);
-        g.fillText(title, boxX + 11, boxY + 14);
-
-        g.setFill(c.labelSub());
-        g.setFont(subFont);
-        g.fillText(sub, boxX + 11, boxY + 30);
-    }
-
-    private double textWidth(String text, Font font) {
-        Text helper = new Text(text);
-        helper.setFont(font);
-        return helper.getLayoutBounds().getWidth();
-    }
-
-    private Color pinColor(Category category) {
+    /** 분류 색 (타임라인 점 · 배지와 같은 계열). */
+    static Color colorOf(Category category) {
         return switch (category) {
             case SIGHT -> Color.web("#E0558F");
             case FOOD -> Color.web("#E08A1E");

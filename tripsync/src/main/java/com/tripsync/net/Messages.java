@@ -4,6 +4,7 @@ import java.io.Serializable;
 import java.util.List;
 
 import com.tripsync.model.AppUser;
+import com.tripsync.model.GeoPoint;
 import com.tripsync.model.Group;
 
 /**
@@ -55,6 +56,11 @@ public final class Messages {
     }
 
     public enum Relation { SELF, NONE, FRIEND, REQUEST_SENT, REQUEST_RECEIVED }
+
+    /** 장소 검색 결과 하나. name 은 짧은 이름, address 는 지역까지 포함한 전체 주소. */
+    public record Place(String name, String address, GeoPoint location) implements Serializable {
+        private static final long serialVersionUID = 1L;
+    }
 
     public record SearchResult(UserCard user, Relation relation) implements Serializable {
         private static final long serialVersionUID = 1L;

@@ -1906,3 +1906,101 @@
     -fx-background-color: -ts-danger-soft;
     -fx-text-fill: -ts-danger;
 }
+
+/* ---------------------------------------------------------------
+   실제 지도 (ui.map.TileMapView) · 장소 찾기
+   --------------------------------------------------------------- */
+
+.map-attribution {
+    -fx-background-color: rgba(255, 255, 255, 0.82);
+    -fx-background-radius: 6;
+    -fx-text-fill: #45505F;
+    -fx-font-size: 10.5px;
+    -fx-padding: 2 7 2 7;
+}
+
+.map-notice {
+    -fx-background-color: -ts-danger-soft;
+    -fx-background-radius: 10;
+    -fx-text-fill: -ts-danger;
+    -fx-font-size: 12px;
+    -fx-padding: 8 14 8 14;
+}
+
+.map-missing {
+    -fx-background-color: -ts-surface;
+    -fx-background-radius: 20;
+    -fx-text-fill: -ts-ink-soft;
+    -fx-font-size: 11.5px;
+    -fx-padding: 6 12 6 12;
+    -fx-effect: dropshadow(gaussian, rgba(20, 40, 80, 0.16), 10, 0, 0, 2);
+}
+
+.location-row {
+    -fx-background-color: -ts-surface-alt;
+    -fx-background-radius: 10;
+    -fx-border-color: -ts-line;
+    -fx-border-radius: 10;
+    -fx-padding: 6 6 6 12;
+}
+
+.location-label {
+    -fx-text-fill: -ts-ink;
+    -fx-font-size: 13px;
+    -fx-graphic-text-gap: 7;
+}
+
+.location-label .icon-shape {
+    -fx-fill: #D4453A;
+}
+
+.location-empty {
+    -fx-text-fill: -ts-ink-muted;
+}
+
+.location-empty .icon-shape {
+    -fx-fill: -ts-ink-muted;
+}
+
+.place-picker .place-results {
+    -fx-background-color: -ts-surface-alt;
+    -fx-background-radius: 10;
+    -fx-border-color: -ts-line;
+    -fx-border-radius: 10;
+    -fx-padding: 4;
+}
+
+.place-results .list-cell {
+    -fx-padding: 8 10 8 10;
+}
+
+.place-result-name {
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -ts-ink;
+}
+
+.place-result-address {
+    -fx-font-size: 11px;
+    -fx-text-fill: -ts-ink-muted;
+}
+
+.place-results .list-cell:filled:selected .place-result-name {
+    -fx-text-fill: -ts-primary-strong;
+}
+
+.place-preview {
+    -fx-background-color: -ts-surface-sunk;
+    -fx-background-radius: 10;
+    -fx-border-color: -ts-line;
+    -fx-border-radius: 10;
+}
+
+.place-chosen {
+    -fx-font-size: 12.5px;
+    -fx-text-fill: -ts-ink-soft;
+}
+
+.place-picker > .button-bar {
+    -fx-padding: 8 20 18 20;
+}

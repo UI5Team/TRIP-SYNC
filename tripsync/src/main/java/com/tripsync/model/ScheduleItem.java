@@ -11,7 +11,8 @@ public record ScheduleItem(long id,
                            String placeName,
                            Category category,
                            String memo,
-                           String authorName) implements Serializable {
+                           String authorName,
+                           GeoPoint location) implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
@@ -26,11 +27,16 @@ public record ScheduleItem(long id,
         return authorName != null && !authorName.isBlank();
     }
 
+    /** 지도에 표시할 위치가 있는지. 위치는 선택 항목이다. */
+    public boolean hasLocation() {
+        return location != null;
+    }
+
     public boolean hasMemo() {
         return memo != null && !memo.isBlank();
     }
 
     public ScheduleItem withId(long newId) {
-        return new ScheduleItem(newId, tripId, date, time, placeName, category, memo, authorName);
+        return new ScheduleItem(newId, tripId, date, time, placeName, category, memo, authorName, location);
     }
 }

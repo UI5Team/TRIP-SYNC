@@ -10,12 +10,15 @@ import com.tripsync.data.DataAccessException;
 import com.tripsync.data.ScheduleRepository;
 import com.tripsync.data.TripRepository;
 import com.tripsync.model.Category;
+import com.tripsync.model.GeoPoint;
 import com.tripsync.model.ScheduleItem;
 import com.tripsync.model.Trip;
 import com.tripsync.model.WishlistItem;
 import com.tripsync.nav.AppContext;
 import com.tripsync.nav.RoutedController;
 import com.tripsync.nav.Router;
+import com.tripsync.ui.Icons;
+import com.tripsync.ui.PlacePicker;
 import com.tripsync.ui.Toast;
 import com.tripsync.util.Dates;
 
@@ -51,12 +54,18 @@ public class ScheduleEditController implements RoutedController {
     @FXML private TextField placeNameField;
     @FXML private ComboBox<String> categoryComboBox;
     @FXML private Label placeErrorLabel;
+    @FXML private Label locationLabel;
+    @FXML private Button pickLocationButton;
+    @FXML private Button clearLocationButton;
     @FXML private TextArea memoArea;
     @FXML private Button cancelButton;
     @FXML private Button saveButton;
 
     private Trip trip;
     private Long editingId;
+    /** 지도에 표시할 위치 (선택). */
+    private GeoPoint location;
+    private String locationName;
 
     @FXML
     private void initialize() {
@@ -85,6 +94,14 @@ public class ScheduleEditController implements RoutedController {
         saveButton.setOnAction(e -> handleSave());
 
         placeNameField.textProperty().addListener((obs, old, now) -> hidePlaceError());
+
+        locationLabel.setGraphic(Icons.of(Icons.Glyph.PIN, 15));
+        pickLocationButton.setOnAction(e -> pickLocation());
+        clearLocationButton.setOnAction(e -> {
+            location = null;
+            locationName = null;
+            refreshLocation();
+        });
         datePicker.valueProperty().addListener((obs, old, now) -> hideDateError());
     }
 
@@ -114,6 +131,8 @@ public class ScheduleEditController implements RoutedController {
             placeNameField.setText(item.placeName());
             categoryComboBox.setValue(item.category().label());
             memoArea.setText(item.memo() == null ? "" : item.memo());
+            location = item.location();
+            locationName = item.placeName();
         } else {
             editingId = null;
             WishlistItem seed = request == null ? null : request.fromWish();
@@ -127,7 +146,10 @@ public class ScheduleEditController implements RoutedController {
                     ? Category.SIGHT.label()
                     : seed.category().label());
             memoArea.setText(seed == null || !seed.hasNote() ? "" : seed.note());
+            location = seed == null ? null : seed.location();
+            locationName = seed == null ? null : seed.placeName();
         }
+        refreshLocation();
 
         saveButton.setDisable(trip == null);
         hideDateError();
@@ -217,11 +239,11 @@ public class ScheduleEditController implements RoutedController {
             if (editingId == null) {
                 // 추가한 사람은 서버가 로그인한 계정으로 채운다.
                 ScheduleRepository.create(new ScheduleItem(
-                        ScheduleItem.UNSAVED, trip.id(), date, time, placeName, category, memo, null));
+                        ScheduleItem.UNSAVED, trip.id(), date, time, placeName, category, memo, null, location));
                 Toast.success("일정을 추가했습니다. " + placeName);
             } else {
                 ScheduleRepository.update(new ScheduleItem(
-                        editingId, trip.id(), date, time, placeName, category, memo, null));
+                        editingId, trip.id(), date, time, placeName, category, memo, null, location));
                 Toast.success("일정을 수정했습니다. " + placeName);
             }
         } catch (DataAccessException e) {
@@ -234,6 +256,35 @@ public class ScheduleEditController implements RoutedController {
             AppContext.setSelectedDate(date);
         }
         Router.back();
+    }
+
+    // ---- 위치 ------------------------------------------------------------------------
+
+    private void pickLocation() {
+        String query = placeNameField.getText() == null ? "" : placeNameField.getText().trim();
+        PlacePicker.show(placeNameField.getScene().getWindow(), query, location, locationName,
+                        trip == null ? null : PlacePicker.nearTrip(trip.id()))
+                .ifPresent(place -> {
+                    location = place.location();
+                    locationName = place.name();
+                    if (placeNameField.getText() == null || placeNameField.getText().isBlank()) {
+                        placeNameField.setText(place.name());
+                    }
+                    refreshLocation();
+                });
+    }
+
+    private void refreshLocation() {
+        boolean has = location != null;
+        locationLabel.setText(has
+                ? (locationName == null || locationName.isBlank() ? "" : locationName + "  ·  ") + location.shortText()
+                : "위치 없음 — 지도에는 표시되지 않습니다");
+        locationLabel.getStyleClass().remove("location-empty");
+        if (!has) {
+            locationLabel.getStyleClass().add("location-empty");
+        }
+        clearLocationButton.setDisable(!has);
+        pickLocationButton.setText(has ? "위치 바꾸기" : "지도에서 찾기");
     }
 
     private void showDateError(String message) {

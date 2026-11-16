@@ -68,6 +68,8 @@ CREATE TABLE IF NOT EXISTS schedule_item (
     place_name   TEXT    NOT NULL,
     category     TEXT,
     memo         TEXT,
+    lat          REAL,
+    lng          REAL,
     created_by   INTEGER REFERENCES app_user(user_id) ON DELETE SET NULL,
     created_at   TEXT    NOT NULL
 );
@@ -80,6 +82,8 @@ CREATE TABLE IF NOT EXISTS wishlist_item (
     place_name TEXT    NOT NULL,
     note       TEXT,
     category   TEXT,
+    lat        REAL,
+    lng        REAL,
     created_by INTEGER REFERENCES app_user(user_id) ON DELETE SET NULL,
     created_at TEXT    NOT NULL
 );

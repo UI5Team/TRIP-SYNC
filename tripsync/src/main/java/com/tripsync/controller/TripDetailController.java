@@ -79,6 +79,7 @@ public class TripDetailController implements RoutedController {
         calendar.setOnDateSelected(this::onDateSelected);
 
         mapHolder.getChildren().add(map);
+        map.setOnScheduleSelected(this::selectSchedule);
 
         addScheduleButton.setOnAction(e -> openEditor(null, null));
         manageWishlistButton.setOnAction(e -> openWishlist());
@@ -300,12 +301,22 @@ public class TripDetailController implements RoutedController {
     }
 
     private void renderMap() {
+        List<WishlistItem> visibleWishes = new ArrayList<>();
+        for (WishlistItem item : wishes) {
+            if (passesFilter(item.category())) {
+                visibleWishes.add(item);
+            }
+        }
+        map.setWishes(visibleWishes);
         map.setItems(visibleSchedules());
+        map.select(selectedScheduleId);
     }
 
+    /** 타임라인 행이나 지도 핀을 누르면 두 곳에서 함께 강조한다. */
     private void selectSchedule(long scheduleId) {
         selectedScheduleId = scheduleId;
         renderTimeline();
+        map.select(scheduleId);
     }
 
     private void renderWishStrip() {

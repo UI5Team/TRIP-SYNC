@@ -108,6 +108,11 @@ public final class Database {
                 "INTEGER REFERENCES app_user(user_id) ON DELETE SET NULL");
         addColumnIfMissing("wishlist_item", "created_by",
                 "INTEGER REFERENCES app_user(user_id) ON DELETE SET NULL");
+        // 지도: 일정 · 후보 장소의 위치 (선택)
+        addColumnIfMissing("schedule_item", "lat", "REAL");
+        addColumnIfMissing("schedule_item", "lng", "REAL");
+        addColumnIfMissing("wishlist_item", "lat", "REAL");
+        addColumnIfMissing("wishlist_item", "lng", "REAL");
 
         try (Statement statement = connection.createStatement()) {
             // ALTER TABLE 로는 UNIQUE 를 붙일 수 없어서 인덱스로 아이디 중복을 막는다 (NULL 은 여러 개 허용).

@@ -48,11 +48,14 @@ public enum Op {
     // ---- 위시리스트 ----
     WISH_LIST,              // (tripId) → List<WishlistItem>
     WISH_EXISTS,            // (tripId, placeName) → Boolean
-    WISH_CREATE,            // (tripId, placeName, category, note) → WishlistItem
+    WISH_CREATE,            // (tripId, placeName, category, note, GeoPoint 또는 null) → WishlistItem
     WISH_DELETE,            // (itemId) → Boolean
 
     SAMPLE_FILL_DAY,        // (tripId, date) → Boolean
     SAMPLE_FILL_WISHES,     // (tripId) → Boolean
+
+    // ---- 장소 검색 (서버가 OpenStreetMap Nominatim 에 대신 물어본다) ----
+    PLACE_SEARCH,           // (query) → List<Messages.Place>
 
     // ---- 친구 ----
     FRIEND_OVERVIEW,        // () → FriendOverview

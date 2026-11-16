@@ -4,6 +4,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.Types;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -15,6 +16,7 @@ import java.util.Set;
 
 import com.tripsync.data.DataAccessException;
 import com.tripsync.model.Category;
+import com.tripsync.model.GeoPoint;
 import com.tripsync.model.ScheduleItem;
 
 /**
@@ -25,7 +27,7 @@ public final class ScheduleStore {
 
     private static final String SELECT = """
             SELECT s.schedule_id, s.trip_id, s.visit_date, s.start_time, s.place_name,
-                   s.category, s.memo, u.display_name AS author_name
+                   s.category, s.memo, s.lat, s.lng, u.display_name AS author_name
             FROM   schedule_item s
             LEFT JOIN app_user u ON u.user_id = s.created_by
             """;
@@ -87,8 +89,8 @@ public final class ScheduleStore {
     public static ScheduleItem create(ScheduleItem item, long authorId) {
         String sql = """
                 INSERT INTO schedule_item
-                    (trip_id, visit_date, start_time, place_name, category, memo, created_by, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    (trip_id, visit_date, start_time, place_name, category, memo, lat, lng, created_by, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """;
 
         try (PreparedStatement ps = Database.connection()
@@ -100,8 +102,9 @@ public final class ScheduleStore {
             ps.setString(4, item.placeName());
             ps.setString(5, item.category().name());
             ps.setString(6, item.memo());
-            ps.setLong(7, authorId);
-            ps.setString(8, LocalDateTime.now().toString());
+            setLocation(ps, 7, item.location());
+            ps.setLong(9, authorId);
+            ps.setString(10, LocalDateTime.now().toString());
             ps.executeUpdate();
 
             try (ResultSet keys = ps.getGeneratedKeys()) {
@@ -119,7 +122,7 @@ public final class ScheduleStore {
     public static void update(ScheduleItem item) {
         String sql = """
                 UPDATE schedule_item
-                SET visit_date = ?, start_time = ?, place_name = ?, category = ?, memo = ?
+                SET visit_date = ?, start_time = ?, place_name = ?, category = ?, memo = ?, lat = ?, lng = ?
                 WHERE schedule_id = ?
                 """;
 
@@ -129,7 +132,8 @@ public final class ScheduleStore {
             ps.setString(3, item.placeName());
             ps.setString(4, item.category().name());
             ps.setString(5, item.memo());
-            ps.setLong(6, item.id());
+            setLocation(ps, 6, item.location());
+            ps.setLong(8, item.id());
 
             if (ps.executeUpdate() == 0) {
                 throw new DataAccessException("수정할 일정을 찾지 못했습니다. 이미 삭제되었을 수 있습니다.");
@@ -149,6 +153,25 @@ public final class ScheduleStore {
         }
     }
 
+    /** 위치는 lat · lng 두 열에 나눠 저장한다. 없으면 둘 다 NULL. */
+    static void setLocation(PreparedStatement ps, int firstIndex, GeoPoint location) throws SQLException {
+        if (location == null) {
+            ps.setNull(firstIndex, Types.REAL);
+            ps.setNull(firstIndex + 1, Types.REAL);
+        } else {
+            ps.setDouble(firstIndex, location.lat());
+            ps.setDouble(firstIndex + 1, location.lng());
+        }
+    }
+
+    static GeoPoint readLocation(ResultSet rs) throws SQLException {
+        double lat = rs.getDouble("lat");
+        boolean latNull = rs.wasNull();
+        double lng = rs.getDouble("lng");
+        boolean lngNull = rs.wasNull();
+        return latNull || lngNull ? null : new GeoPoint(lat, lng);
+    }
+
     private static List<ScheduleItem> readAll(PreparedStatement ps) throws SQLException {
         List<ScheduleItem> items = new ArrayList<>();
         try (ResultSet rs = ps.executeQuery()) {
@@ -162,7 +185,8 @@ public final class ScheduleStore {
                         rs.getString("place_name"),
                         Category.fromName(rs.getString("category")),
                         rs.getString("memo"),
-                        rs.getString("author_name")));
+                        rs.getString("author_name"),
+                        readLocation(rs)));
             }
         }
         return items;

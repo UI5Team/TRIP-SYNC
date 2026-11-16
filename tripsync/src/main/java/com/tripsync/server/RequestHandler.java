@@ -7,6 +7,7 @@ import java.util.Optional;
 import com.tripsync.data.DataAccessException;
 import com.tripsync.model.AppUser;
 import com.tripsync.model.Category;
+import com.tripsync.model.GeoPoint;
 import com.tripsync.model.Group;
 import com.tripsync.model.ScheduleItem;
 import com.tripsync.model.Trip;
@@ -166,7 +167,7 @@ final class RequestHandler {
                 Trip trip = requireTrip(existing.tripId(), me);
                 // 다른 여행으로 옮기지는 못하게 원래 여행 번호를 유지한다.
                 ScheduleStore.update(new ScheduleItem(item.id(), existing.tripId(), item.date(), item.time(),
-                        item.placeName(), item.category(), item.memo(), existing.authorName()));
+                        item.placeName(), item.category(), item.memo(), existing.authorName(), item.location()));
                 notifyTrip(trip, me, "'" + item.placeName() + "' 일정을 수정했습니다.");
                 return true;
             }
@@ -188,7 +189,9 @@ final class RequestHandler {
                 return WishlistStore.exists(requireTrip(lng(a, 0), me).id(), str(a, 1));
             case WISH_CREATE: {
                 Trip trip = requireTrip(lng(a, 0), me);
-                WishlistItem item = WishlistStore.create(trip.id(), str(a, 1), (Category) a[2], str(a, 3), me.id());
+                GeoPoint location = a.length > 4 && a[4] instanceof GeoPoint point ? point : null;
+                WishlistItem item = WishlistStore.create(trip.id(), str(a, 1), (Category) a[2], str(a, 3),
+                        location, me.id());
                 notifyTrip(trip, me, "후보 장소 '" + item.placeName() + "' 을(를) 추가했습니다.");
                 return item;
             }
@@ -253,6 +256,9 @@ final class RequestHandler {
                 }
                 return newly;
             }
+            case PLACE_SEARCH:
+                // ClientSession 이 DB 잠금 밖에서 직접 처리한다 (외부 서비스 대기).
+                return PlaceSearch.search(str(a, 0));
             default:
                 throw new DataAccessException("알 수 없는 요청입니다: " + op);
         }

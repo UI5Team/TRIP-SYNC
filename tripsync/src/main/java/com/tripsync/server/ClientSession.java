@@ -12,6 +12,7 @@ import com.tripsync.model.AppUser;
 import com.tripsync.net.Messages.Push;
 import com.tripsync.net.Messages.Request;
 import com.tripsync.net.Messages.Response;
+import com.tripsync.net.Op;
 import com.tripsync.net.Wire;
 import com.tripsync.server.db.Database;
 
@@ -65,8 +66,17 @@ final class ClientSession implements Runnable {
     private Response handle(Request request) {
         try {
             Object data;
-            synchronized (Database.LOCK) {
-                data = handler.handle(request.op(), request.args() == null ? new Object[0] : request.args());
+            Object[] args = request.args() == null ? new Object[0] : request.args();
+            if (request.op() == Op.PLACE_SEARCH) {
+                // 외부 서비스를 기다리는 동안 다른 사람의 DB 요청이 막히지 않도록 잠금 밖에서 처리한다.
+                if (user == null) {
+                    throw new DataAccessException("로그인이 필요합니다. 다시 로그인해 주세요.");
+                }
+                data = PlaceSearch.search(args.length > 0 && args[0] != null ? args[0].toString() : "");
+            } else {
+                synchronized (Database.LOCK) {
+                    data = handler.handle(request.op(), args);
+                }
             }
             return new Response(request.id(), true, data, null);
         } catch (DataAccessException e) {

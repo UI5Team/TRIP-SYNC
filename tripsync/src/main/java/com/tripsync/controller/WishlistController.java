@@ -9,6 +9,7 @@ import com.tripsync.data.DataAccessException;
 import com.tripsync.data.SampleData;
 import com.tripsync.data.WishlistRepository;
 import com.tripsync.model.Category;
+import com.tripsync.model.GeoPoint;
 import com.tripsync.model.WishlistItem;
 import com.tripsync.nav.AppContext;
 import com.tripsync.nav.Route;
@@ -16,6 +17,8 @@ import com.tripsync.nav.RoutedController;
 import com.tripsync.nav.Router;
 import com.tripsync.ui.Dialogs;
 import com.tripsync.ui.EmptyState;
+import com.tripsync.ui.Icons;
+import com.tripsync.ui.PlacePicker;
 import com.tripsync.ui.Toast;
 
 import javafx.collections.FXCollections;
@@ -27,6 +30,7 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.OverrunStyle;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -44,6 +48,7 @@ public class WishlistController implements RoutedController {
     @FXML private ComboBox<String> categoryComboBox;
     @FXML private TextField noteField;
     @FXML private Button addButton;
+    @FXML private Button locationButton;
     @FXML private Label addErrorLabel;
     @FXML private HBox tabBar;
     @FXML private Button sampleButton;
@@ -52,6 +57,10 @@ public class WishlistController implements RoutedController {
     private Long tripId;
     private String tripTitle = "여행";
     private Category activeTab;
+    /** 추가할 후보의 위치 (선택). */
+    private GeoPoint pendingLocation;
+    private String pendingLocationName;
+    private final Tooltip locationTooltip = new Tooltip();
 
     @FXML
     private void initialize() {
@@ -63,6 +72,10 @@ public class WishlistController implements RoutedController {
         categoryComboBox.setValue(Category.SIGHT.label());
 
         addButton.setOnAction(e -> handleAdd());
+        locationButton.setGraphic(Icons.of(Icons.Glyph.PIN, 14));
+        locationButton.setTooltip(locationTooltip);
+        locationButton.setOnAction(e -> pickLocation());
+        refreshLocationButton();
         placeNameField.setOnAction(e -> handleAdd());
         noteField.setOnAction(e -> handleAdd());
         placeNameField.textProperty().addListener((obs, old, now) -> hideAddError());
@@ -89,6 +102,7 @@ public class WishlistController implements RoutedController {
 
         boolean ready = tripId != null;
         addButton.setDisable(!ready);
+        locationButton.setDisable(!ready);
         sampleButton.setDisable(!ready);
         placeNameField.setDisable(!ready);
         noteField.setDisable(!ready);
@@ -255,7 +269,7 @@ public class WishlistController implements RoutedController {
                 showAddError("이미 목록에 있는 장소입니다.");
                 return;
             }
-            WishlistRepository.create(tripId, placeName, category, note);
+            WishlistRepository.create(tripId, placeName, category, note, pendingLocation);
         } catch (DataAccessException e) {
             showAddError(e.getMessage() + " 입력한 내용은 그대로 두었으니 다시 시도해 주세요.");
             return;
@@ -263,6 +277,9 @@ public class WishlistController implements RoutedController {
 
         placeNameField.clear();
         noteField.clear();
+        pendingLocation = null;
+        pendingLocationName = null;
+        refreshLocationButton();
         hideAddError();
         placeNameField.requestFocus();
 
@@ -285,6 +302,30 @@ public class WishlistController implements RoutedController {
             Toast.warn(e.getMessage());
         }
         render();
+    }
+
+    private void pickLocation() {
+        String query = placeNameField.getText() == null ? "" : placeNameField.getText().trim();
+        PlacePicker.show(placeNameField.getScene().getWindow(), query, pendingLocation, pendingLocationName,
+                        tripId == null ? null : PlacePicker.nearTrip(tripId))
+                .ifPresent(place -> {
+                    pendingLocation = place.location();
+                    pendingLocationName = place.name();
+                    if (placeNameField.getText() == null || placeNameField.getText().isBlank()) {
+                        placeNameField.setText(place.name());
+                    }
+                    refreshLocationButton();
+                });
+    }
+
+    private void refreshLocationButton() {
+        boolean has = pendingLocation != null;
+        locationButton.setText(has ? "위치 ✓" : "위치");
+        locationButton.getStyleClass().removeAll("button-ghost", "button-secondary");
+        locationButton.getStyleClass().add(has ? "button-secondary" : "button-ghost");
+        locationTooltip.setText(has
+                ? pendingLocationName + " (" + pendingLocation.shortText() + ") — 다시 눌러 바꿀 수 있습니다"
+                : "지도에서 위치를 정하면 여행 상세 지도에 후보로 표시됩니다 (선택)");
     }
 
     private void showAddError(String message) {

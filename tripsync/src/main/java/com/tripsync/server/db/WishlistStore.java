@@ -11,6 +11,7 @@ import java.util.Optional;
 
 import com.tripsync.data.DataAccessException;
 import com.tripsync.model.Category;
+import com.tripsync.model.GeoPoint;
 import com.tripsync.model.WishlistItem;
 
 /**
@@ -19,7 +20,8 @@ import com.tripsync.model.WishlistItem;
 public final class WishlistStore {
 
     private static final String SELECT = """
-            SELECT w.item_id, w.trip_id, w.place_name, w.category, w.note, u.display_name AS author_name
+            SELECT w.item_id, w.trip_id, w.place_name, w.category, w.note, w.lat, w.lng,
+                   u.display_name AS author_name
             FROM   wishlist_item w
             LEFT JOIN app_user u ON u.user_id = w.created_by
             """;
@@ -63,10 +65,11 @@ public final class WishlistStore {
         }
     }
 
-    public static WishlistItem create(long tripId, String placeName, Category category, String note, long authorId) {
+    public static WishlistItem create(long tripId, String placeName, Category category, String note,
+                                      GeoPoint location, long authorId) {
         String sql = """
-                INSERT INTO wishlist_item (trip_id, place_name, note, category, created_by, created_at)
-                VALUES (?, ?, ?, ?, ?, ?)
+                INSERT INTO wishlist_item (trip_id, place_name, note, category, lat, lng, created_by, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """;
 
         try (PreparedStatement ps = Database.connection()
@@ -76,8 +79,9 @@ public final class WishlistStore {
             ps.setString(2, placeName);
             ps.setString(3, note);
             ps.setString(4, category.name());
-            ps.setLong(5, authorId);
-            ps.setString(6, LocalDateTime.now().toString());
+            ScheduleStore.setLocation(ps, 5, location);
+            ps.setLong(7, authorId);
+            ps.setString(8, LocalDateTime.now().toString());
             ps.executeUpdate();
 
             try (ResultSet keys = ps.getGeneratedKeys()) {
@@ -112,7 +116,8 @@ public final class WishlistStore {
                         rs.getString("place_name"),
                         Category.fromName(rs.getString("category")),
                         rs.getString("note"),
-                        rs.getString("author_name")));
+                        rs.getString("author_name"),
+                        ScheduleStore.readLocation(rs)));
             }
         }
         return items;
