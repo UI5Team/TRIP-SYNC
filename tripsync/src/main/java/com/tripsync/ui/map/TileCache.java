@@ -127,11 +127,18 @@ public final class TileCache {
     private void load(int z, int x, int y, String key) {
         try {
             Path file = directory.resolve(String.valueOf(z)).resolve(String.valueOf(x)).resolve(y + ".png");
-            byte[] bytes = readFresh(file);
+            byte[] bytes = readCached(file, true);
             if (bytes == null) {
-                bytes = download(z, x, y);
-                Files.createDirectories(file.getParent());
-                Files.write(file, bytes);
+                try {
+                    bytes = download(z, x, y);
+                    save(file, bytes);
+                } catch (IOException e) {
+                    // 인터넷이 안 되면 보관 기한(7일)이 지난 타일이라도 보여 준다. 그것도 없으면 실패.
+                    bytes = readCached(file, false);
+                    if (bytes == null) {
+                        throw e;
+                    }
+                }
             }
             Image image = new Image(new ByteArrayInputStream(bytes));
             if (image.isError()) {
@@ -154,15 +161,30 @@ public final class TileCache {
         }
     }
 
-    private static byte[] readFresh(Path file) throws IOException {
-        if (!Files.isRegularFile(file) || Files.size(file) == 0) {
-            return null;
+    /** 디스크에 받아 둔 타일. freshOnly 면 보관 기한 안의 것만, 아니면 오래된 것도 돌려준다. */
+    private static byte[] readCached(Path file, boolean freshOnly) {
+        try {
+            if (!Files.isRegularFile(file) || Files.size(file) == 0) {
+                return null;
+            }
+            FileTime modified = Files.getLastModifiedTime(file);
+            if (freshOnly && System.currentTimeMillis() - modified.toMillis() > DISK_MAX_AGE_MS) {
+                return null;
+            }
+            return Files.readAllBytes(file);
+        } catch (IOException e) {
+            return null;   // 캐시를 못 읽으면 없는 것으로 보고 새로 받는다.
         }
-        FileTime modified = Files.getLastModifiedTime(file);
-        if (System.currentTimeMillis() - modified.toMillis() > DISK_MAX_AGE_MS) {
-            return null;
+    }
+
+    /** 받은 타일을 디스크에 남긴다. 저장에 실패해도 화면에는 그대로 보여 준다. */
+    private static void save(Path file, byte[] bytes) {
+        try {
+            Files.createDirectories(file.getParent());
+            Files.write(file, bytes);
+        } catch (IOException e) {
+            // 다음에 다시 받으면 된다.
         }
-        return Files.readAllBytes(file);
     }
 
     private byte[] download(int z, int x, int y) throws IOException, InterruptedException {

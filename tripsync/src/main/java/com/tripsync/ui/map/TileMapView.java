@@ -7,6 +7,7 @@ import java.util.function.Consumer;
 import com.tripsync.model.GeoPoint;
 import com.tripsync.ui.Theme;
 
+import javafx.animation.PauseTransition;
 import javafx.beans.InvalidationListener;
 import javafx.beans.WeakInvalidationListener;
 import javafx.geometry.Insets;
@@ -25,6 +26,7 @@ import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 import javafx.scene.text.Text;
 import javafx.scene.text.TextAlignment;
+import javafx.util.Duration;
 
 /**
  * 실제 지도. 타일 이미지를 JavaFX Canvas 에 직접 그린다 (WebView · 지도 API 키 없음).
@@ -78,6 +80,13 @@ public class TileMapView extends StackPane {
     private double pressOriginX;
     private double pressOriginY;
     private boolean dragged;
+    /**
+     * 지도를 눌러 위치를 고르는 곳(장소 찾기 창)에서는 한 번 누름을 잠깐 미뤘다가 처리한다.
+     * 그래야 확대하려고 더블클릭했을 때 그 자리가 위치로 골라지지 않는다.
+     */
+    private final PauseTransition pendingClick = new PauseTransition(Duration.millis(260));
+    private double pendingX;
+    private double pendingY;
 
     /** 타일이 도착하면 다시 그린다. */
     private final Runnable repaint = this::draw;
@@ -304,11 +313,17 @@ public class TileMapView extends StackPane {
                 return;
             }
             if (e.getClickCount() == 2) {
+                pendingClick.stop();
                 zoomAround(e.getX(), e.getY(), 1);
+            } else if (onMapClicked != null) {
+                pendingX = e.getX();
+                pendingY = e.getY();
+                pendingClick.playFromStart();
             } else {
                 handleClick(e.getX(), e.getY());
             }
         });
+        pendingClick.setOnFinished(e -> handleClick(pendingX, pendingY));
         canvas.setOnScroll(e -> {
             if (e.getDeltaY() != 0) {
                 zoomAround(e.getX(), e.getY(), e.getDeltaY() > 0 ? 1 : -1);
@@ -365,7 +380,7 @@ public class TileMapView extends StackPane {
 
         double ox = originX();
         double oy = originY();
-        drawTiles(g, c, ox, oy, w, h);
+        boolean tilesMissing = drawTiles(g, c, ox, oy, w, h);
         if (c.darkOverlay() != null) {
             g.setFill(c.darkOverlay());
             g.fillRect(0, 0, w, h);
@@ -404,12 +419,16 @@ public class TileMapView extends StackPane {
             drawLabel(g, c, marker, x, y, w, labels, isSelected(marker));
         }
 
-        boolean offline = TileCache.get().isUnavailable();
+        // 지금 보이는 곳에 빈 타일이 있을 때만 알린다. 잠깐 끊겼다가 돌아와도 화면이 다 채워져
+        // 있으면 안내를 남겨 두지 않는다.
+        boolean offline = tilesMissing && TileCache.get().isUnavailable();
         notice.setText("지도 이미지를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요. 핀과 동선은 그대로 표시됩니다.");
         notice.setVisible(offline);
     }
 
-    private void drawTiles(GraphicsContext g, Palette c, double ox, double oy, double w, double h) {
+    /** @return 지금 보이는 칸 중 아직 제 이미지가 없는 곳(빈칸 · 흐린 임시 그림)이 있으면 true */
+    private boolean drawTiles(GraphicsContext g, Palette c, double ox, double oy, double w, double h) {
+        boolean missing = false;
         int count = 1 << zoom;
         int tx0 = (int) Math.floor(ox / TILE);
         int tx1 = (int) Math.floor((ox + w) / TILE);
@@ -427,12 +446,16 @@ public class TileMapView extends StackPane {
                 Image image = cache.tile(zoom, tx, ty, repaint);
                 if (image != null) {
                     g.drawImage(image, sx, sy, TILE, TILE);
-                } else if (!drawFromParent(g, cache, tx, ty, sx, sy)) {
-                    g.setFill(c.placeholder());
-                    g.fillRect(sx + 1, sy + 1, TILE - 2, TILE - 2);
+                } else {
+                    missing = true;   // 윗단계 타일로 흐리게 채웠더라도 제 이미지는 아직 없다
+                    if (!drawFromParent(g, cache, tx, ty, sx, sy)) {
+                        g.setFill(c.placeholder());
+                        g.fillRect(sx + 1, sy + 1, TILE - 2, TILE - 2);
+                    }
                 }
             }
         }
+        return missing;
     }
 
     /** 아직 없는 타일 자리를 이미 받아 둔 윗단계 타일의 일부를 확대해 잠깐 채운다. */

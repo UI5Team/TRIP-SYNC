@@ -6,17 +6,20 @@ import com.tripsync.ui.IconView;
 import com.tripsync.ui.Icons;
 import com.tripsync.ui.SearchBox;
 import com.tripsync.ui.ThemeToggle;
-import com.tripsync.ui.Toast;
 import com.tripsync.ui.UserMenu;
 
 import javafx.geometry.Pos;
+import javafx.geometry.Side;
 import javafx.scene.control.Button;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.control.CustomMenuItem;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 
 public class AppBar extends HBox {
 
@@ -62,12 +65,66 @@ public class AppBar extends HBox {
                 rightSpacer,
                 connectionBadge,
                 new ThemeToggle(),
-                // 알림 기능은 구현 범위에서 제외했으므로 '안 읽은 알림' 빨간 점은 표시하지 않는다.
-                iconButton(Icons.Glyph.BELL, "알림",
-                        () -> Toast.success("새로운 알림이 없습니다.")),
+                buildBell(),
                 iconButton(Icons.Glyph.SETTINGS, "설정",
                         () -> Router.navigate(Route.SETTINGS, "설정")),
                 userMenu);
+
+        Notices.setListener(this::refreshNotices);
+        refreshNotices();
+    }
+
+    // ---- 알림 (종) -----------------------------------------------------------------------
+
+    private final Label noticeCount = new Label();
+    private final ContextMenu noticeMenu = new ContextMenu();
+    private StackPane bell;
+
+    /** 종 아이콘 + 안 읽은 알림 수. 누르면 최근 알림 목록이 열린다. */
+    private StackPane buildBell() {
+        bell = iconButton(Icons.Glyph.BELL, "최근 알림", this::showNotices);
+        noticeCount.getStyleClass().add("notice-count");
+        noticeCount.setMouseTransparent(true);
+        StackPane.setAlignment(noticeCount, Pos.TOP_RIGHT);
+        bell.getChildren().add(noticeCount);
+        noticeMenu.getStyleClass().addAll("search-results", "notice-menu");
+        noticeMenu.setAutoHide(true);
+        return bell;
+    }
+
+    private void refreshNotices() {
+        int unread = Notices.unread();
+        noticeCount.setText(unread > 9 ? "9+" : String.valueOf(unread));
+        noticeCount.setVisible(unread > 0);
+    }
+
+    private void showNotices() {
+        noticeMenu.getItems().clear();
+        if (Notices.recent().isEmpty()) {
+            Label empty = new Label("새로운 알림이 없습니다. 친구가 일정을 바꾸거나 친구 요청을 보내면 여기에 모입니다.");
+            empty.getStyleClass().add("search-result-empty");
+            empty.setWrapText(true);
+            empty.setPrefWidth(340);
+            noticeMenu.getItems().add(new CustomMenuItem(empty, false));
+        } else {
+            int unread = Notices.unread();
+            int index = 0;
+            for (Notices.Notice notice : Notices.recent()) {
+                Label message = new Label(notice.message());
+                message.getStyleClass().add("search-result-title");
+                message.setWrapText(true);
+                message.setPrefWidth(340);
+                Label time = new Label(String.format("%02d:%02d", notice.at().getHour(), notice.at().getMinute())
+                        + (index < unread ? "  ·  새 알림" : ""));
+                time.getStyleClass().add("search-result-meta");
+                VBox row = new VBox(2, message, time);
+                row.getStyleClass().add("search-result");
+                noticeMenu.getItems().add(new CustomMenuItem(row, false));
+                index++;
+            }
+        }
+        Notices.markRead();
+        noticeMenu.show(bell, Side.BOTTOM, -300, 6);
     }
 
     private Region buildBrand() {
@@ -111,8 +168,8 @@ public class AppBar extends HBox {
         refreshConnection();
     }
 
-    /** 서버 연결 상태. 화면을 옮길 때마다 다시 확인한다. */
-    private void refreshConnection() {
+    /** 서버 연결 상태. 화면을 옮길 때와 연결이 끊기거나 다시 이어질 때 다시 확인한다. */
+    public void refreshConnection() {
         ServerConnection connection = Api.connection();
         boolean connected = connection.isConnected();
         connectionBadge.setText(connected ? "● 서버 연결됨" : "● 연결 끊김");
@@ -122,6 +179,6 @@ public class AppBar extends HBox {
         }
         connectionTooltip.setText(connected
                 ? "서버 " + connection.address() + " 에 연결되어 있습니다. 같은 서버에 접속한 친구들과 모임 · 일정이 공유됩니다."
-                : "서버 " + connection.address() + " 와 연결이 끊겼습니다. 다음 작업 때 다시 연결을 시도합니다.");
+                : "서버 " + connection.address() + " 와 연결이 끊겼습니다. 몇 초마다 다시 연결을 시도합니다.");
     }
 }

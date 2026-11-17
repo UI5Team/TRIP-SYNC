@@ -1172,6 +1172,21 @@
     -fx-text-fill: -ts-ink-muted;
 }
 
+/* 종 아이콘 위의 안 읽은 알림 수 */
+.notice-count {
+    -fx-background-color: -ts-danger;
+    -fx-background-radius: 9;
+    -fx-text-fill: white;
+    -fx-font-size: 9.5px;
+    -fx-font-weight: bold;
+    -fx-padding: 0 4 0 4;
+    -fx-min-width: 16;
+    -fx-min-height: 16;
+    -fx-alignment: center;
+    -fx-translate-x: 3;
+    -fx-translate-y: -2;
+}
+
 .icon-button {
     -fx-background-color: transparent;
     -fx-background-radius: 11;

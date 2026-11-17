@@ -56,7 +56,7 @@ public final class ServerMain {
         java.util.List<String> result = new java.util.ArrayList<>();
         try {
             for (NetworkInterface nic : Collections.list(NetworkInterface.getNetworkInterfaces())) {
-                if (!nic.isUp() || nic.isLoopback() || nic.isVirtual()) {
+                if (!nic.isUp() || nic.isLoopback() || nic.isVirtual() || isVirtualAdapter(nic)) {
                     continue;
                 }
                 for (InetAddress address : Collections.list(nic.getInetAddresses())) {
@@ -69,5 +69,20 @@ public final class ServerMain {
             // 주소를 못 찾아도 서버는 동작한다.
         }
         return result;
+    }
+
+    /**
+     * VMware · VirtualBox · Hyper-V · WSL · Docker 같은 가상 네트워크 장치. 이 주소로는 다른 PC 가
+     * 들어올 수 없어서, 친구에게 알려 줄 주소 목록에서 뺀다.
+     */
+    private static boolean isVirtualAdapter(NetworkInterface nic) {
+        String name = (nic.getDisplayName() + " " + nic.getName()).toLowerCase(java.util.Locale.ROOT);
+        for (String marker : new String[] {"vmware", "virtualbox", "hyper-v", "vethernet", "wsl", "docker",
+                "virtual", "loopback", "tap-", "tunnel"}) {
+            if (name.contains(marker)) {
+                return true;
+            }
+        }
+        return false;
     }
 }

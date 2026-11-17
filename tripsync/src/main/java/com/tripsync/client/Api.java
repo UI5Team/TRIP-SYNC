@@ -19,6 +19,7 @@ public final class Api {
 
     private static ServerConnection connection;
     private static Consumer<Push> pushListener = push -> { };
+    private static Consumer<ServerConnection.State> stateListener = state -> { };
 
     private Api() {
     }
@@ -37,6 +38,15 @@ public final class Api {
         }
         connection = new ServerConnection(host, port);
         connection.setPushListener(pushListener);
+        connection.setStateListener(stateListener);
+    }
+
+    /** 연결이 끊기거나 다시 연결될 때 알림을 받을 곳. 서버 주소를 바꿔 새로 연결해도 유지된다. */
+    public static synchronized void setStateListener(Consumer<ServerConnection.State> listener) {
+        stateListener = listener == null ? state -> { } : listener;
+        if (connection != null) {
+            connection.setStateListener(stateListener);
+        }
     }
 
     /** 서버가 먼저 보내는 알림을 받을 곳. 서버 주소를 바꿔 새로 연결해도 유지된다. */
