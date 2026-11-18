@@ -38,6 +38,15 @@ public final class GroupRepository {
         Api.call(Op.GROUP_DELETE, groupId);
     }
 
+    public static void leave(long groupId) {
+        Api.call(Op.GROUP_LEAVE, groupId);
+    }
+
+    /** 내가 만든 모임인지 (만든 사람만 삭제할 수 있다). */
+    public static boolean isOwner(long groupId) {
+        return Boolean.TRUE.equals(Api.call(Op.GROUP_IS_OWNER, groupId));
+    }
+
     public static int countTrips(long groupId) {
         Integer count = Api.call(Op.GROUP_COUNT_TRIPS, groupId);
         return count == null ? 0 : count;

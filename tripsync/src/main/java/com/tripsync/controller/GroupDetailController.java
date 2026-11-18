@@ -74,6 +74,12 @@ public class GroupDetailController implements RoutedController {
         createTripButton.setDisable(false);
         copyCodeButton.setDisable(false);
         deleteGroupButton.setDisable(false);
+        try {
+            owner = GroupRepository.isOwner(group.id());
+        } catch (DataAccessException e) {
+            owner = false;
+        }
+        deleteGroupButton.setText(owner ? "모임 삭제" : "모임 나가기");
 
         renderMembers();
         renderTrips();
@@ -101,8 +107,15 @@ public class GroupDetailController implements RoutedController {
             memberLabel.setText("초대 코드를 입력하면 이 모임에 참여할 수 있습니다.");
             memberCountLabel.setText(names.size() + "명");
 
-            for (String name : names) {
-                memberBox.getChildren().add(memberChip(name));
+            // 참여한 순서대로 오므로 첫 사람이 모임을 만든 사람이다.
+            for (int i = 0; i < names.size(); i++) {
+                Node chip = memberChip(names.get(i));
+                if (i == 0) {
+                    Label badge = new Label("만든 사람");
+                    badge.getStyleClass().add("search-result-kind");
+                    ((HBox) chip).getChildren().add(badge);
+                }
+                memberBox.getChildren().add(chip);
             }
 
         } catch (DataAccessException e) {
@@ -247,8 +260,15 @@ public class GroupDetailController implements RoutedController {
                 .build());
     }
 
+    /** 내가 만든 모임이면 삭제, 아니면 나가기. */
+    private boolean owner;
+
     private void handleDeleteGroup() {
         if (group == null) {
+            return;
+        }
+        if (!owner) {
+            handleLeaveGroup();
             return;
         }
 
@@ -273,6 +293,24 @@ public class GroupDetailController implements RoutedController {
             GroupRepository.delete(group.id());
             AppContext.clear();
             Toast.success("'" + name + "' 모임을 삭제했습니다.");
+            Router.resetTo(Route.GROUP_LIST, null);
+        } catch (DataAccessException e) {
+            Toast.warn(e.getMessage());
+        }
+    }
+
+    private void handleLeaveGroup() {
+        if (!Dialogs.confirm("모임 나가기",
+                "'" + group.name() + "' 모임에서 나갑니다.",
+                "모임과 여행 · 일정은 다른 참여자에게 그대로 남습니다. 다시 들어오려면 초대 코드가 필요합니다.",
+                "나가기")) {
+            return;
+        }
+        try {
+            String name = group.name();
+            GroupRepository.leave(group.id());
+            AppContext.clear();
+            Toast.success("'" + name + "' 모임에서 나왔습니다.");
             Router.resetTo(Route.GROUP_LIST, null);
         } catch (DataAccessException e) {
             Toast.warn(e.getMessage());

@@ -149,6 +149,31 @@ public final class GroupStore {
         }
     }
 
+    /** 모임을 만든 사람 = 가장 먼저 참여한 사람 (만들 때 만든 사람이 첫 참여자로 들어간다). */
+    public static long ownerId(long groupId) {
+        String sql = "SELECT user_id FROM group_member WHERE group_id = ? ORDER BY joined_at, rowid LIMIT 1";
+        try (PreparedStatement ps = Database.connection().prepareStatement(sql)) {
+            ps.setLong(1, groupId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getLong(1) : -1;
+            }
+        } catch (SQLException e) {
+            throw new DataAccessException("모임을 만든 사람을 확인하지 못했습니다.", e);
+        }
+    }
+
+    /** 모임에서 나간다. 나갔으면 true. */
+    public static boolean leave(long groupId, long userId) {
+        String sql = "DELETE FROM group_member WHERE group_id = ? AND user_id = ?";
+        try (PreparedStatement ps = Database.connection().prepareStatement(sql)) {
+            ps.setLong(1, groupId);
+            ps.setLong(2, userId);
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            throw new DataAccessException("모임에서 나가지 못했습니다.", e);
+        }
+    }
+
     public static void delete(long groupId) {
         try (PreparedStatement ps = Database.connection()
                 .prepareStatement("DELETE FROM travel_group WHERE group_id = ?")) {

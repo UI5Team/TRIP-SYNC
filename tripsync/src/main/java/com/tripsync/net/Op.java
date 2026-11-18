@@ -24,7 +24,9 @@ public enum Op {
     GROUP_LIST,             // () → List<Group>
     GROUP_GET,              // (groupId) → Group 또는 null
     GROUP_CREATE,           // (name) → Group
-    GROUP_DELETE,           // (groupId) → Boolean
+    GROUP_DELETE,           // (groupId) → Boolean   만든 사람만
+    GROUP_LEAVE,            // (groupId) → Boolean   만든 사람이 아닌 참여자만
+    GROUP_IS_OWNER,         // (groupId) → Boolean   내가 만든 모임인지
     GROUP_JOIN_BY_CODE,     // (inviteCode) → JoinResult 또는 null
     GROUP_MEMBERS,          // (groupId) → List<String>
     GROUP_COUNT_TRIPS,      // (groupId) → Integer

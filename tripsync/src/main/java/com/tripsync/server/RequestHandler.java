@@ -97,11 +97,26 @@ final class RequestHandler {
                 return GroupStore.create(str(a, 0), me.id());
             case GROUP_DELETE: {
                 Group group = requireGroup(lng(a, 0), me);
+                if (GroupStore.ownerId(group.id()) != me.id()) {
+                    throw new DataAccessException("모임은 만든 사람만 삭제할 수 있습니다. 대신 '모임 나가기' 를 써 주세요.");
+                }
                 List<Long> members = GroupStore.memberIds(group.id());
                 GroupStore.delete(group.id());
                 hub.sendToUsers(members, changed(0, 0, me.displayName() + " 님이 '" + group.name() + "' 모임을 삭제했습니다."), session);
                 return true;
             }
+            case GROUP_LEAVE: {
+                Group group = requireGroup(lng(a, 0), me);
+                if (GroupStore.ownerId(group.id()) == me.id()) {
+                    throw new DataAccessException("모임을 만든 사람은 나갈 수 없습니다. 모임을 삭제해 주세요.");
+                }
+                GroupStore.leave(group.id(), me.id());
+                hub.sendToGroup(group.id(), changed(group.id(), 0,
+                        me.displayName() + " 님이 '" + group.name() + "' 모임에서 나갔습니다."), session);
+                return true;
+            }
+            case GROUP_IS_OWNER:
+                return GroupStore.ownerId(requireGroup(lng(a, 0), me).id()) == me.id();
             case GROUP_JOIN_BY_CODE: {
                 Optional<Group> found = GroupStore.findByInviteCode(str(a, 0));
                 if (found.isEmpty()) {
