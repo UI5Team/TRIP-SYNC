@@ -4,6 +4,8 @@
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.CheckBox?>
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.image.Image?>
+<?import javafx.scene.image.ImageView?>
 <?import javafx.scene.control.PasswordField?>
 <?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.control.TextField?>
@@ -30,7 +32,9 @@
 
                     <VBox alignment="CENTER" spacing="6">
                         <HBox alignment="CENTER" spacing="10">
-                            <IconView glyph="PLANE" iconSize="30" styleClass="brand-mark" />
+                            <ImageView fitWidth="40" fitHeight="40" smooth="true" preserveRatio="true">
+                                <image><Image url="@../icon/tripsync-128.png" /></image>
+                            </ImageView>
                             <Label styleClass="login-brand" text="TripSync" />
                         </HBox>
                         <Label styleClass="page-subtitle" text="모임과 함께 만드는 여행 계획" />

@@ -1,13 +1,24 @@
 package com.tripsync.nav;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Locale;
+
 import com.tripsync.client.Api;
+import com.tripsync.data.DataAccessException;
+import com.tripsync.net.Messages.Notice;
+import com.tripsync.net.Messages.Push;
 import com.tripsync.client.ServerConnection;
+import com.tripsync.ui.AppIcon;
 import com.tripsync.ui.IconView;
 import com.tripsync.ui.Icons;
 import com.tripsync.ui.SearchBox;
 import com.tripsync.ui.ThemeToggle;
 import com.tripsync.ui.UserMenu;
 
+import javafx.animation.RotateTransition;
 import javafx.geometry.Pos;
 import javafx.geometry.Side;
 import javafx.scene.control.Button;
@@ -15,11 +26,13 @@ import javafx.scene.control.ContextMenu;
 import javafx.scene.control.CustomMenuItem;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.util.Duration;
 
 public class AppBar extends HBox {
 
@@ -92,44 +105,123 @@ public class AppBar extends HBox {
         return bell;
     }
 
+    private int shownUnread;
+
     private void refreshNotices() {
         int unread = Notices.unread();
         noticeCount.setText(unread > 9 ? "9+" : String.valueOf(unread));
         noticeCount.setVisible(unread > 0);
+        if (unread > shownUnread && bell != null) {
+            // 새 알림: 종을 살짝 흔들어 눈에 띄게 한다 (토스트는 띄우지 않는다).
+            RotateTransition shake = new RotateTransition(Duration.millis(90), bell);
+            shake.setFromAngle(-14);
+            shake.setToAngle(14);
+            shake.setCycleCount(6);
+            shake.setAutoReverse(true);
+            shake.setOnFinished(e -> bell.setRotate(0));
+            shake.play();
+        }
+        shownUnread = unread;
     }
 
+    /** 종을 누르면: 서버 알림함의 최근 알림을 보여 주고 모두 읽음으로 표시한다. 알림을 누르면 그 화면으로. */
     private void showNotices() {
         noticeMenu.getItems().clear();
-        if (Notices.recent().isEmpty()) {
-            Label empty = new Label("새로운 알림이 없습니다. 친구가 일정을 바꾸거나 친구 요청을 보내면 여기에 모입니다.");
-            empty.getStyleClass().add("search-result-empty");
-            empty.setWrapText(true);
-            empty.setPrefWidth(340);
-            noticeMenu.getItems().add(new CustomMenuItem(empty, false));
-        } else {
-            int unread = Notices.unread();
-            int index = 0;
-            for (Notices.Notice notice : Notices.recent()) {
-                Label message = new Label(notice.message());
-                message.getStyleClass().add("search-result-title");
-                message.setWrapText(true);
-                message.setPrefWidth(340);
-                Label time = new Label(String.format("%02d:%02d", notice.at().getHour(), notice.at().getMinute())
-                        + (index < unread ? "  ·  새 알림" : ""));
-                time.getStyleClass().add("search-result-meta");
-                VBox row = new VBox(2, message, time);
-                row.getStyleClass().add("search-result");
-                noticeMenu.getItems().add(new CustomMenuItem(row, false));
-                index++;
-            }
+        List<Notice> notices;
+        try {
+            notices = Notices.open();
+        } catch (DataAccessException e) {
+            noticeMenu.getItems().add(messageItem("알림을 불러오지 못했습니다. " + e.getMessage()));
+            noticeMenu.show(bell, Side.BOTTOM, -320, 6);
+            return;
         }
-        Notices.markRead();
-        noticeMenu.show(bell, Side.BOTTOM, -300, 6);
+
+        Label heading = new Label("알림");
+        heading.getStyleClass().add("notice-heading");
+        Label caption = new Label(notices.isEmpty() ? "" : "최근 " + notices.size() + "개");
+        caption.getStyleClass().add("search-result-meta");
+        Region gap = new Region();
+        HBox.setHgrow(gap, Priority.ALWAYS);
+        HBox head = new HBox(8, heading, gap, caption);
+        head.setAlignment(Pos.CENTER_LEFT);
+        head.getStyleClass().add("notice-head");
+        head.setPrefWidth(NOTICE_WIDTH);
+        CustomMenuItem headItem = new CustomMenuItem(head, false);
+        headItem.getStyleClass().add("notice-head-item");
+        noticeMenu.getItems().add(headItem);
+
+        if (notices.isEmpty()) {
+            noticeMenu.getItems().add(messageItem(
+                    "아직 알림이 없습니다. 친구 요청 · 수락, 모임 초대, 친구가 바꾼 일정이 여기에 모입니다."));
+        }
+        for (Notice notice : notices) {
+            noticeMenu.getItems().add(noticeItem(notice));
+        }
+        noticeMenu.show(bell, Side.BOTTOM, -320, 6);
+    }
+
+    private static final double NOTICE_WIDTH = 360;
+
+    private CustomMenuItem noticeItem(Notice notice) {
+        Label dot = new Label("●");
+        dot.getStyleClass().add(notice.read() ? "notice-dot-read" : "notice-dot");
+        dot.setMinWidth(Region.USE_PREF_SIZE);
+
+        Label message = new Label(notice.message());
+        message.getStyleClass().add(notice.read() ? "notice-message-read" : "notice-message");
+        message.setWrapText(true);
+        message.setMinHeight(Region.USE_PREF_SIZE);
+        message.setMaxWidth(NOTICE_WIDTH - 40);
+        message.setPrefWidth(NOTICE_WIDTH - 40);
+
+        Label time = new Label(when(notice.at()) + (notice.read() ? "" : "  ·  새 알림"));
+        time.getStyleClass().add("search-result-meta");
+
+        VBox texts = new VBox(3, message, time);
+        HBox row = new HBox(10, dot, texts);
+        row.setAlignment(Pos.TOP_LEFT);
+        row.getStyleClass().add("notice-row");
+        row.setPrefWidth(NOTICE_WIDTH);
+
+        CustomMenuItem item = new CustomMenuItem(row, true);
+        item.setOnAction(e -> openNotice(notice));
+        return item;
+    }
+
+    private CustomMenuItem messageItem(String text) {
+        Label label = new Label(text);
+        label.getStyleClass().add("search-result-empty");
+        label.setWrapText(true);
+        label.setMinHeight(Region.USE_PREF_SIZE);
+        label.setMaxWidth(NOTICE_WIDTH);
+        label.setPrefWidth(NOTICE_WIDTH);
+        return new CustomMenuItem(label, false);
+    }
+
+    /** 알림을 누르면 관련 화면을 연다. */
+    private static void openNotice(Notice notice) {
+        if (notice.kind() == Push.Kind.FRIEND) {
+            Router.navigate(Route.FRIENDS, "친구");
+        } else if (notice.tripId() > 0) {
+            Router.navigate(Route.TRIP_DETAIL, notice.tripId());
+        } else if (notice.groupId() > 0) {
+            Router.navigate(Route.GROUP_DETAIL, notice.groupId());
+        } else {
+            Router.resetTo(Route.GROUP_LIST, null);
+        }
+    }
+
+    /** 오늘이면 '오후 2:05', 아니면 '11월 27일 14:05'. */
+    private static String when(LocalDateTime at) {
+        if (at.toLocalDate().equals(LocalDate.now())) {
+            return at.format(DateTimeFormatter.ofPattern("a h:mm", Locale.KOREAN));
+        }
+        return at.format(DateTimeFormatter.ofPattern("M월 d일 HH:mm", Locale.KOREAN));
     }
 
     private Region buildBrand() {
-        IconView mark = Icons.of(Icons.Glyph.PLANE, 21);
-        mark.getStyleClass().add("brand-mark");
+        // 창 아이콘 · 작업 표시줄과 같은 TripSync 로고
+        ImageView mark = AppIcon.view(26);
 
         Label name = new Label("TripSync");
         name.getStyleClass().add("brand-name");

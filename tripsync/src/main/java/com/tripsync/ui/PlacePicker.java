@@ -181,6 +181,9 @@ public final class PlacePicker {
 
         dialog.setResultConverter(button -> button == choose ? chosen[0] : null);
         dialog.setOnShown(e -> {
+            if (dialog.getDialogPane().getScene().getWindow() instanceof javafx.stage.Stage window) {
+                WindowChrome.follow(window);
+            }
             queryField.requestFocus();
             if (current == null && queryField.getText().trim().length() >= 2) {
                 search.run();

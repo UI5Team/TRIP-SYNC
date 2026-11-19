@@ -20,6 +20,19 @@ CREATE TABLE IF NOT EXISTS login_token (
     expires_at TEXT    NOT NULL
 );
 
+-- 알림함 (상단 종). 친구 요청 · 수락, 모임 초대, 친구가 바꾼 일정 등. 사람마다 최근 100개.
+CREATE TABLE IF NOT EXISTS notice (
+    notice_id  INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id    INTEGER NOT NULL REFERENCES app_user(user_id) ON DELETE CASCADE,
+    kind       TEXT    NOT NULL,
+    message    TEXT    NOT NULL,
+    group_id   INTEGER NOT NULL DEFAULT 0,
+    trip_id    INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT    NOT NULL,
+    is_read    INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_notice_user ON notice (user_id, notice_id);
+
 CREATE TABLE IF NOT EXISTS app_setting (
     setting_key   TEXT PRIMARY KEY,
     setting_value TEXT

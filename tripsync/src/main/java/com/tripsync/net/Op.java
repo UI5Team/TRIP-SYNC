@@ -21,6 +21,9 @@ public enum Op {
     USER_CHANGE_PASSWORD,   // (currentPassword, newPassword) → Boolean
 
     // ---- 모임 ----
+    NOTICE_LIST,            // () → List<Messages.Notice>  최근 30개
+    NOTICE_UNREAD,          // () → Integer
+    NOTICE_READ_ALL,        // () → Boolean
     GROUP_LIST,             // () → List<Group>
     GROUP_GET,              // (groupId) → Group 또는 null
     GROUP_CREATE,           // (name) → Group

@@ -65,7 +65,7 @@ public final class Dialogs {
         Label titleLabel = new Label(title);
         titleLabel.getStyleClass().add("dialog-title");
 
-        HBox head = new HBox(13, icon, titleLabel);
+        HBox head = new HBox(16, icon, titleLabel);
         head.setAlignment(Pos.CENTER_LEFT);
 
         Label messageLabel = new Label(message);
@@ -73,7 +73,8 @@ public final class Dialogs {
         messageLabel.setWrapText(true);
         messageLabel.setMaxWidth(360);
 
-        VBox box = new VBox(12, head, messageLabel);
+        VBox box = new VBox(10, head, messageLabel);
+        VBox.setMargin(messageLabel, new javafx.geometry.Insets(10, 0, 0, 0));
 
         if (detail != null && !detail.isBlank()) {
             Label detailLabel = new Label(detail);

@@ -15,9 +15,12 @@ import com.tripsync.nav.Route;
 import com.tripsync.nav.Router;
 import com.tripsync.nav.Session;
 import com.tripsync.net.Messages.Push;
+import com.tripsync.ui.AppIcon;
 import com.tripsync.ui.Sidebar;
 import com.tripsync.ui.Theme;
+import com.tripsync.ui.TitleBar;
 import com.tripsync.ui.Toast;
+import com.tripsync.ui.WindowChrome;
 
 import javafx.application.Application;
 import javafx.application.Platform;
@@ -56,6 +59,9 @@ public class TripSyncApp extends Application {
             Route.GROUP_LIST, Route.GROUP_DETAIL, Route.TRIP_DETAIL, Route.FRIENDS);
 
     private Scene scene;
+    /** 창 전체: 위에 앱이 그리는 제목줄, 가운데에 로그인 화면 또는 앱 화면. */
+    private final BorderPane frame = new BorderPane();
+    private TitleBar titleBar;
     private AppBar appBar;
     /** 연결이 끊겼다는 알림을 보여 줬다 → 다시 연결되면 알리고 화면을 새로 고친다. */
     private boolean connectionLost;
@@ -72,7 +78,10 @@ public class TripSyncApp extends Application {
         Rectangle2D screen = Screen.getPrimary().getVisualBounds();
         double fitWidth = Math.max(640, screen.getWidth() - FRAME_WIDTH);
         double fitHeight = Math.max(480, screen.getHeight() - FRAME_HEIGHT);
-        scene = new Scene(new StackPane(), Math.min(PREF_WIDTH, fitWidth), Math.min(PREF_HEIGHT, fitHeight));
+        titleBar = new TitleBar(stage);
+        showTitleBar(false);   // 앱 제목줄을 쓸 수 있을 때만 보인다 (아래 WindowChrome.customize)
+        frame.setTop(titleBar);
+        scene = new Scene(frame, Math.min(PREF_WIDTH, fitWidth), Math.min(PREF_HEIGHT, fitHeight));
         Theme.attach(scene);
 
         Session.setOnLogout(() -> {
@@ -91,12 +100,24 @@ public class TripSyncApp extends Application {
             }
         }
 
-        stage.setTitle("TripSync — 함께 만드는 여행 계획");
+        stage.setTitle("TripSync");
+        AppIcon.install(stage);
         stage.setMinWidth(Math.min(MIN_WIDTH, fitWidth));
         stage.setMinHeight(Math.min(MIN_HEIGHT, fitHeight));
         stage.setScene(scene);
         stage.show();
         keepOnScreen(stage, screen);
+        // Windows 기본 제목줄 대신 앱 제목줄(조금 더 높고 로고 · 색이 앱과 같음). 안 되면 기본 제목줄 + 테마 색.
+        if (WindowChrome.customize(stage, titleBar)) {
+            showTitleBar(true);
+        } else {
+            WindowChrome.follow(stage);
+        }
+    }
+
+    private void showTitleBar(boolean show) {
+        titleBar.setVisible(show);
+        titleBar.setManaged(show);
     }
 
     /** 기본 위치(가운데보다 조금 위)에서 창 아래가 작업 표시줄 밑으로 내려가면 위로 올린다. */
@@ -123,7 +144,7 @@ public class TripSyncApp extends Application {
                 Toast.success(user.displayName() + " 님, 환영합니다.");
             });
 
-            scene.setRoot(withToastLayer(view));
+            frame.setCenter(withToastLayer(view));
             controller.focusFirstField();
             return controller;
         } catch (IOException e) {
@@ -132,8 +153,9 @@ public class TripSyncApp extends Application {
     }
 
     private void showMain() {
-        Notices.clear();   // 이전에 로그인했던 사용자의 알림은 보이지 않게
+        Notices.clear();   // 이전에 로그인했던 사용자의 숫자는 지우고
         appBar = new AppBar();
+        Notices.reload();  // 이 사용자의 안 읽은 알림 수 (꺼져 있던 동안 온 것 포함)
         connectionLost = false;
         Sidebar sidebar = new Sidebar();
 
@@ -152,7 +174,7 @@ public class TripSyncApp extends Application {
         Router.setNavigationListener(sidebar::refresh);
         Router.navigate(Route.GROUP_LIST);
 
-        scene.setRoot(root);
+        frame.setCenter(root);
     }
 
     /** 서버 알림: 친구가 일정을 바꿈, 친구 요청을 받음, 모임에 초대됨 등. */
@@ -161,8 +183,8 @@ public class TripSyncApp extends Application {
             return;   // 로그인 화면
         }
         if (push.message() != null) {
-            Toast.success(push.message());
-            Notices.add(push.message());
+            // 서버 알림함에 이미 저장됐다. 종 아이콘의 숫자만 올리고(종이 흔들림), 토스트는 띄우지 않는다.
+            Notices.arrived();
         }
         if (LIVE_ROUTES.contains(Router.currentRoute())) {
             Router.reload();
@@ -191,6 +213,7 @@ public class TripSyncApp extends Application {
                 appBar.refreshConnection();
                 if (connectionLost) {
                     connectionLost = false;
+                    Notices.reload();   // 끊긴 동안 온 알림
                     Toast.success("서버에 다시 연결했습니다.");
                     if (LIVE_ROUTES.contains(Router.currentRoute())) {
                         Router.reload();

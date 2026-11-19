@@ -40,6 +40,11 @@ public final class Messages {
         private static final long serialVersionUID = 1L;
     }
 
+    /** 알림함의 알림 하나. kind 가 FRIEND 면 친구 화면, tripId 가 있으면 그 여행, groupId 가 있으면 그 모임. */
+    public record Notice(long id, Push.Kind kind, String message, long groupId, long tripId,
+                         java.time.LocalDateTime at, boolean read) implements Serializable {
+    }
+
     public record JoinResult(Group group, boolean newlyJoined) implements Serializable {
         private static final long serialVersionUID = 1L;
     }

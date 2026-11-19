@@ -34,6 +34,7 @@ import javafx.fxml.FXML;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.SplitPane;
 import javafx.scene.control.Label;
 import javafx.scene.control.OverrunStyle;
 import javafx.scene.layout.HBox;
@@ -60,6 +61,10 @@ public class TripDetailController implements RoutedController {
     @FXML private HBox wishTabBar;
     @FXML private HBox wishStrip;
     @FXML private Button manageWishlistButton;
+    @FXML private SplitPane mainSplit;
+    @FXML private SplitPane rightSplit;
+    @FXML private VBox leftPanel;
+    @FXML private VBox wishPanel;
 
     private final MonthCalendar calendar = new MonthCalendar();
     private final MapPanel map = new MapPanel();
@@ -86,6 +91,42 @@ public class TripDetailController implements RoutedController {
 
         buildViewModeBar();
         buildFilterBar();
+        installSplits();
+    }
+
+    /**
+     * 패널 경계를 끌어 크기를 바꿀 수 있다. 창 크기가 바뀌면 지도가 늘고 줄며, 왼쪽 일정 패널과
+     * 아래 위시리스트는 사용자가 정한 크기(px)를 유지한다. 친구의 변경으로 화면을 다시 그려도 그대로다.
+     */
+    private void installSplits() {
+        SplitPane.setResizableWithParent(leftPanel, false);
+        SplitPane.setResizableWithParent(wishPanel, false);
+        keepSize(mainSplit, mainSplit.widthProperty(), true,
+                AppContext::leftPanelWidth, AppContext::setLeftPanelWidth);
+        keepSize(rightSplit, rightSplit.heightProperty(), false,
+                AppContext::wishPanelHeight, AppContext::setWishPanelHeight);
+    }
+
+    /** leading: 고정 크기 패널이 앞(왼쪽 · 위)에 있으면 true, 뒤(아래)에 있으면 false. */
+    private static void keepSize(SplitPane split, javafx.beans.value.ObservableDoubleValue length, boolean leading,
+                                 java.util.function.DoubleSupplier saved,
+                                 java.util.function.DoubleConsumer save) {
+        boolean[] ready = {false};
+        length.addListener((obs, old, now) -> {
+            double total = now.doubleValue();
+            if (total <= 0) {
+                return;
+            }
+            double px = Math.min(saved.getAsDouble(), total * 0.8);
+            split.setDividerPositions(leading ? px / total : 1 - px / total);
+            ready[0] = true;
+        });
+        split.getDividers().get(0).positionProperty().addListener((obs, old, now) -> {
+            double total = length.get();
+            if (ready[0] && total > 0) {
+                save.accept(leading ? now.doubleValue() * total : (1 - now.doubleValue()) * total);
+            }
+        });
     }
 
     @Override

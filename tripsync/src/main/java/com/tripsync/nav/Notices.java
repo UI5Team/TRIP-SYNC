@@ -1,58 +1,55 @@
 package com.tripsync.nav;
 
-import java.time.LocalTime;
-import java.util.ArrayDeque;
-import java.util.Deque;
 import java.util.List;
 
+import com.tripsync.data.DataAccessException;
+import com.tripsync.data.NoticeRepository;
+import com.tripsync.net.Messages.Notice;
+
 /**
- * 상단 종 아이콘에 모아 두는 최근 알림 (친구가 일정을 바꿈, 친구 요청 등).
- * 서버 알림(Push)이 올 때마다 쌓고, 종을 눌러 열면 읽은 것으로 친다.
- * 이 PC 의 앱이 켜져 있는 동안만 보관한다. JavaFX 스레드에서만 쓴다.
+ * 상단 종 아이콘의 안 읽은 알림 수. 알림 자체는 서버의 알림함에 있어서, 앱을 껐다 켜거나 그동안
+ * 앱이 꺼져 있었어도 다음 로그인 때 그대로 보인다. JavaFX 스레드에서만 쓴다.
  */
 public final class Notices {
 
-    public record Notice(LocalTime at, String message) {
-    }
-
-    private static final int MAX = 30;
-
-    private static final Deque<Notice> recent = new ArrayDeque<>();
     private static int unread;
     private static Runnable listener = () -> { };
 
     private Notices() {
     }
 
-    public static void add(String message) {
-        if (message == null || message.isBlank()) {
-            return;
+    /** 로그인 · 다시 연결 직후: 서버에서 안 읽은 수를 다시 받는다. */
+    public static void reload() {
+        try {
+            unread = NoticeRepository.unreadCount();
+        } catch (DataAccessException e) {
+            unread = 0;
         }
-        recent.addFirst(new Notice(LocalTime.now().withNano(0), message));
-        while (recent.size() > MAX) {
-            recent.removeLast();
-        }
-        unread++;
         listener.run();
     }
 
-    /** 최근 것부터. */
-    public static List<Notice> recent() {
-        return List.copyOf(recent);
+    /** 서버가 새 알림을 보냈다 (서버 알림함에는 이미 저장됨). */
+    public static void arrived() {
+        unread++;
+        listener.run();
     }
 
     public static int unread() {
         return unread;
     }
 
-    public static void markRead() {
+    /** 종을 눌렀을 때: 최근 알림을 받아 오고 모두 읽은 것으로 표시한다. 받아 온 목록은 읽기 전 상태. */
+    public static List<Notice> open() {
+        List<Notice> notices = NoticeRepository.recent();
+        if (notices.stream().anyMatch(notice -> !notice.read())) {
+            NoticeRepository.markAllRead();
+        }
         unread = 0;
         listener.run();
+        return notices;
     }
 
-    /** 다른 계정으로 로그인할 때 이전 사용자의 알림을 지운다. */
     public static void clear() {
-        recent.clear();
         unread = 0;
         listener.run();
     }

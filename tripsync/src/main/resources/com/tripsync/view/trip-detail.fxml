@@ -5,6 +5,7 @@
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.SplitPane?>
 <?import javafx.scene.layout.FlowPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Region?>
@@ -12,11 +13,14 @@
 <?import javafx.scene.layout.VBox?>
 <?import com.tripsync.ui.IconView?>
 
-<HBox spacing="14" styleClass="page"
+<HBox spacing="0" styleClass="page"
       xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
       fx:controller="com.tripsync.controller.TripDetailController">
 
-    <VBox minWidth="330" prefWidth="366" maxWidth="400" styleClass="panel">
+  <!-- 패널 사이 경계를 끌어 크기를 바꾼다: 왼쪽(일정) ↔ 오른쪽, 오른쪽 안에서 지도 ↔ 위시리스트 -->
+  <SplitPane fx:id="mainSplit" styleClass="page-split" HBox.hgrow="ALWAYS">
+    <items>
+    <VBox fx:id="leftPanel" minWidth="300" prefWidth="366" maxWidth="720" styleClass="panel">
 
         <HBox alignment="CENTER_LEFT" spacing="8" styleClass="panel-header">
             <IconView glyph="CALENDAR" iconSize="17" styleClass="panel-icon" />
@@ -49,9 +53,9 @@
         </VBox>
     </VBox>
 
-    <VBox spacing="14" HBox.hgrow="ALWAYS">
-
-        <VBox styleClass="panel" VBox.vgrow="ALWAYS">
+    <SplitPane fx:id="rightSplit" orientation="VERTICAL" styleClass="page-split">
+      <items>
+        <VBox styleClass="panel" minHeight="220">
             <VBox spacing="11" styleClass="panel-header">
                 <VBox spacing="2">
                     <Label fx:id="tripTitleLabel" styleClass="detail-trip-title" text="여행" />
@@ -64,7 +68,7 @@
             <StackPane fx:id="mapHolder" styleClass="map-holder" VBox.vgrow="ALWAYS" />
         </VBox>
 
-        <VBox minHeight="238" prefHeight="238" maxHeight="238" styleClass="panel">
+        <VBox fx:id="wishPanel" minHeight="150" prefHeight="238" styleClass="panel">
             <HBox alignment="CENTER_LEFT" spacing="0" styleClass="panel-header">
                 <Label styleClass="wish-star" text="★" />
                 <Label styleClass="section-title" text="공동 위시리스트">
@@ -88,7 +92,9 @@
                 </content>
             </ScrollPane>
         </VBox>
-
-    </VBox>
+      </items>
+    </SplitPane>
+    </items>
+  </SplitPane>
 
 </HBox>

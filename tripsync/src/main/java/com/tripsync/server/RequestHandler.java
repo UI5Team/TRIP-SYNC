@@ -20,6 +20,7 @@ import com.tripsync.net.Messages.SearchResult;
 import com.tripsync.net.Op;
 import com.tripsync.server.db.FriendStore;
 import com.tripsync.server.db.GroupStore;
+import com.tripsync.server.db.NoticeStore;
 import com.tripsync.server.db.Samples;
 import com.tripsync.server.db.ScheduleStore;
 import com.tripsync.server.db.TokenStore;
@@ -87,6 +88,15 @@ final class RequestHandler {
                 TokenStore.revokeOthers(me.id(), session.token());
                 return true;
             }
+
+            // ---- 알림함 ----
+            case NOTICE_LIST:
+                return NoticeStore.recent(me.id(), 30);
+            case NOTICE_UNREAD:
+                return NoticeStore.unreadCount(me.id());
+            case NOTICE_READ_ALL:
+                NoticeStore.markAllRead(me.id());
+                return true;
 
             // ---- 모임 ----
             case GROUP_LIST:

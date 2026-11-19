@@ -25,6 +25,25 @@ public final class AppContext {
     private static LocalDate selectedDate;
     private static final Set<Category> tripFilters = EnumSet.noneOf(Category.class);
     private static MonthCalendar.Mode calendarMode = MonthCalendar.Mode.MONTH;
+    /** 여행 상세에서 사용자가 끌어 정한 패널 크기 (px). 화면을 다시 열어도 유지한다. */
+    private static double leftPanelWidth = 366;
+    private static double wishPanelHeight = 238;
+
+    public static double leftPanelWidth() {
+        return leftPanelWidth;
+    }
+
+    public static void setLeftPanelWidth(double width) {
+        leftPanelWidth = width;
+    }
+
+    public static double wishPanelHeight() {
+        return wishPanelHeight;
+    }
+
+    public static void setWishPanelHeight(double height) {
+        wishPanelHeight = height;
+    }
 
     private AppContext() {
     }

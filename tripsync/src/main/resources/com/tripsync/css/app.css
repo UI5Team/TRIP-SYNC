@@ -506,6 +506,11 @@
     -fx-background-color: -ts-danger;
 }
 
+/* 친구가 보낸 알림 (파란 띠로 구분) */
+.toast-notice {
+    -fx-background-color: -ts-primary;
+}
+
 .app-body {
     -fx-background-color: -ts-bg;
 }
@@ -1463,12 +1468,10 @@
     -fx-effect: dropshadow(gaussian, rgba(16, 32, 64, 0.26), 26, 0, 0, 9);
 }
 
-.ts-dialog > .content {
-    -fx-padding: 0;
-}
-
-.dialog-content {
-    -fx-padding: 50 38 8 38;
+/* DialogPane 이 내용 상자에 'content' 클래스를 붙이므로 같은 세기의 선택자로 여백을 준다.
+   (예전에는 '.ts-dialog > .content { padding: 0 }' 이 이겨서 아이콘이 테두리에 붙었다.) */
+.ts-dialog > .content.dialog-content {
+    -fx-padding: 46 40 6 40;
 }
 
 .dialog-icon {
@@ -2018,4 +2021,146 @@
 
 .place-picker > .button-bar {
     -fx-padding: 8 20 18 20;
+}
+
+/* ---- 크기를 바꿀 수 있는 패널 경계 (여행 상세) ---- */
+.page-split {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+    -fx-box-border: transparent;
+}
+
+.page-split > .split-pane-divider {
+    -fx-background-color: transparent;
+    -fx-padding: 0 7 0 7;
+}
+
+.page-split:vertical > .split-pane-divider {
+    -fx-padding: 7 0 7 0;
+}
+
+.page-split > .split-pane-divider:hover,
+.page-split > .split-pane-divider:pressed {
+    -fx-background-color: -ts-primary-soft;
+    -fx-background-radius: 6;
+    -fx-background-insets: 2 4 2 4;
+}
+
+.page-split:vertical > .split-pane-divider:hover,
+.page-split:vertical > .split-pane-divider:pressed {
+    -fx-background-insets: 4 2 4 2;
+}
+
+/* ---- 앱이 그리는 창 제목줄 (ui/TitleBar) ---- */
+.title-bar {
+    -fx-background-color: -ts-surface;
+    -fx-padding: 0 0 0 16;
+}
+
+.title-bar-title {
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -ts-ink-soft;
+}
+
+.window-button {
+    -fx-background-color: transparent;
+}
+
+.window-button:hover {
+    -fx-background-color: -ts-surface-sunk;
+}
+
+.window-button:pressed {
+    -fx-background-color: -ts-line-strong;
+}
+
+.window-button-glyph {
+    -fx-font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets";
+    -fx-font-size: 10px;
+    -fx-text-fill: -ts-ink;
+}
+
+.window-button-close:hover {
+    -fx-background-color: #C42B1C;
+}
+
+.window-button-close:pressed {
+    -fx-background-color: #A52417;
+}
+
+.window-button-close:hover > .window-button-glyph,
+.window-button-close:pressed > .window-button-glyph {
+    -fx-text-fill: white;
+}
+
+/* ---- 알림함 (상단 종) ---- */
+.notice-head {
+    -fx-padding: 8 12 6 12;
+}
+
+.notice-head-item:focused, .notice-head-item:hover {
+    -fx-background-color: transparent;
+}
+
+.notice-heading {
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -ts-ink;
+}
+
+.notice-row {
+    -fx-padding: 9 12 9 12;
+}
+
+.notice-dot {
+    -fx-text-fill: -ts-primary;
+    -fx-font-size: 9px;
+    -fx-padding: 4 0 0 0;
+}
+
+.notice-dot-read {
+    -fx-text-fill: transparent;
+    -fx-font-size: 9px;
+    -fx-padding: 4 0 0 0;
+}
+
+.notice-message {
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -ts-ink;
+}
+
+.notice-message-read {
+    -fx-font-size: 13px;
+    -fx-text-fill: -ts-ink-soft;
+}
+
+/* 팝업 메뉴 안의 글자: JavaFX 기본 '.menu-item .label' 색보다 우선하도록 한 단계 더 구체적으로 (다크 모드 포함) */
+.search-results .menu-item .search-result-title,
+.search-results .menu-item .notice-message,
+.search-results .menu-item .notice-heading {
+    -fx-text-fill: -ts-ink;
+}
+
+.search-results .menu-item .search-result-meta,
+.search-results .menu-item .search-result-empty {
+    -fx-text-fill: -ts-ink-muted;
+}
+
+.search-results .menu-item .notice-message-read {
+    -fx-text-fill: -ts-ink-soft;
+}
+
+.search-results .menu-item .search-result-kind {
+    -fx-text-fill: -ts-primary-strong;
+}
+
+.search-results .menu-item .notice-dot {
+    -fx-text-fill: -ts-primary;
+}
+
+.search-results .menu-item .notice-dot-read {
+    -fx-text-fill: transparent;
 }
