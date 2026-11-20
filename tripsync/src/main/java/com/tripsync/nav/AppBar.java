@@ -70,7 +70,7 @@ public class AppBar extends HBox {
         userMenu = new UserMenu();
 
         getChildren().addAll(
-                buildBrand(),
+                brand,
                 backButton,
                 screenTitle,
                 leftSpacer,
@@ -217,6 +217,21 @@ public class AppBar extends HBox {
             return at.format(DateTimeFormatter.ofPattern("a h:mm", Locale.KOREAN));
         }
         return at.format(DateTimeFormatter.ofPattern("M월 d일 HH:mm", Locale.KOREAN));
+    }
+
+    private final Region brand = buildBrand();
+
+    /**
+     * 앱 제목줄(TitleBar)이 로고를 보여 줄 때는 상단바의 로고를 숨기고, 그 자리부터 뒤로 가기 · 화면 이름을
+     * 놓는다 (로고와 TripSync 가 두 번 보이지 않게). 앱 제목줄을 못 쓰면 상단바에 로고를 그대로 둔다.
+     */
+    public void setBrandVisible(boolean visible) {
+        brand.setVisible(visible);
+        brand.setManaged(visible);
+        getStyleClass().remove("app-bar-compact");
+        if (!visible) {
+            getStyleClass().add("app-bar-compact");
+        }
     }
 
     private Region buildBrand() {

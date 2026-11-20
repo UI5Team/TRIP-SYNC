@@ -235,7 +235,7 @@
 .back-button {
     -fx-background-color: -ts-surface-sunk;
     -fx-text-fill: -ts-ink-soft;
-    -fx-padding: 6 12 6 12;
+    -fx-padding: 6 8 6 8;
     -fx-background-radius: 9;
     -fx-cursor: hand;
     -fx-font-size: 14px;
@@ -2055,7 +2055,7 @@
 /* ---- 앱이 그리는 창 제목줄 (ui/TitleBar) ---- */
 .title-bar {
     -fx-background-color: -ts-surface;
-    -fx-padding: 0 0 0 16;
+    -fx-padding: 0 0 0 20;
 }
 
 .title-bar-title {
@@ -2163,4 +2163,9 @@
 
 .search-results .menu-item .notice-dot-read {
     -fx-text-fill: transparent;
+}
+
+/* 로고가 앱 제목줄로 올라간 뒤의 상단바: 뒤로 가기 · 화면 이름이 사이드바 위에서부터 시작 */
+.app-bar-compact {
+    -fx-padding: 0 22 0 20;
 }

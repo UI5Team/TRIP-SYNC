@@ -62,6 +62,8 @@ public class TripSyncApp extends Application {
     /** 창 전체: 위에 앱이 그리는 제목줄, 가운데에 로그인 화면 또는 앱 화면. */
     private final BorderPane frame = new BorderPane();
     private TitleBar titleBar;
+    /** 앱 제목줄을 쓰는 중 (로고는 제목줄에, 상단바에서는 숨김). */
+    private boolean customTitleBar;
     private AppBar appBar;
     /** 연결이 끊겼다는 알림을 보여 줬다 → 다시 연결되면 알리고 화면을 새로 고친다. */
     private boolean connectionLost;
@@ -109,7 +111,11 @@ public class TripSyncApp extends Application {
         keepOnScreen(stage, screen);
         // Windows 기본 제목줄 대신 앱 제목줄(조금 더 높고 로고 · 색이 앱과 같음). 안 되면 기본 제목줄 + 테마 색.
         if (WindowChrome.customize(stage, titleBar)) {
+            customTitleBar = true;
             showTitleBar(true);
+            if (appBar != null) {
+                appBar.setBrandVisible(false);
+            }
         } else {
             WindowChrome.follow(stage);
         }
@@ -155,6 +161,7 @@ public class TripSyncApp extends Application {
     private void showMain() {
         Notices.clear();   // 이전에 로그인했던 사용자의 숫자는 지우고
         appBar = new AppBar();
+        appBar.setBrandVisible(!customTitleBar);
         Notices.reload();  // 이 사용자의 안 읽은 알림 수 (꺼져 있던 동안 온 것 포함)
         connectionLost = false;
         Sidebar sidebar = new Sidebar();

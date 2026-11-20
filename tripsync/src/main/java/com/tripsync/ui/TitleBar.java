@@ -18,7 +18,7 @@ import javafx.stage.Stage;
  */
 public class TitleBar extends HBox {
 
-    public static final double HEIGHT = 44;
+    public static final double HEIGHT = 52;
 
     // Windows 제목줄 버튼 글꼴의 문자 (글꼴은 CSS: Segoe Fluent Icons / Segoe MDL2 Assets, 같은 코드)
     private static final String MINIMIZE = "\uE921";
@@ -38,9 +38,10 @@ public class TitleBar extends HBox {
         setPrefHeight(HEIGHT);
         setMaxHeight(HEIGHT);
 
+        // 앱 상단바에 있던 로고 + TripSync 를 이쪽으로 올렸다 (같은 것이 두 번 보이지 않게).
         Label title = new Label("TripSync");
-        title.getStyleClass().add("title-bar-title");
-        HBox brand = new HBox(9, AppIcon.view(18), title);
+        title.getStyleClass().add("brand-name");
+        HBox brand = new HBox(9, AppIcon.view(26), title);
         brand.setAlignment(Pos.CENTER_LEFT);
         brand.getStyleClass().add("title-bar-brand");
 
