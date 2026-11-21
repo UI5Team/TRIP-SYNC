@@ -16,6 +16,7 @@ import com.tripsync.nav.Router;
 import com.tripsync.nav.Session;
 import com.tripsync.net.Messages.Push;
 import com.tripsync.ui.AppIcon;
+import com.tripsync.ui.Fonts;
 import com.tripsync.ui.Sidebar;
 import com.tripsync.ui.Theme;
 import com.tripsync.ui.TitleBar;
@@ -70,6 +71,7 @@ public class TripSyncApp extends Application {
 
     @Override
     public void start(Stage stage) {
+        Fonts.load();   // 앱에 넣은 글꼴 (사이드바)
         Theme.load();
         Api.configureFromSettings();
         Api.setPushListener(push -> Platform.runLater(() -> onPush(push)));

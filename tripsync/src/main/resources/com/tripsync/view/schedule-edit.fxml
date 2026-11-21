@@ -14,7 +14,7 @@
       xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
       fx:controller="com.tripsync.controller.ScheduleEditController">
 
-    <VBox maxWidth="640" spacing="20" styleClass="page-narrow">
+    <VBox maxWidth="Infinity" spacing="20" styleClass="page-wide">
 
         <VBox spacing="5">
             <Label fx:id="headingLabel" styleClass="page-title" text="일정 추가" />

@@ -136,9 +136,13 @@ final class PlaceSearch {
                 if (semicolon > 0) {
                     name = name.substring(0, semicolon);
                 }
+                int comma = address.indexOf(',');
                 if (name.isBlank()) {
-                    int comma = address.indexOf(',');
                     name = comma > 0 ? address.substring(0, comma) : address;
+                }
+                // 주소 맨 앞은 장소 이름(여러 표기 포함)이라 이름과 겹친다. 그 뒤부터만 주소로 쓴다.
+                if (comma > 0) {
+                    address = address.substring(comma + 1).trim();
                 }
                 places.add(new Place(name.trim(), address, new GeoPoint(lat, lng)));
             } catch (IllegalArgumentException | NullPointerException e) {

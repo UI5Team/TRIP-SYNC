@@ -1471,7 +1471,7 @@
 /* DialogPane 이 내용 상자에 'content' 클래스를 붙이므로 같은 세기의 선택자로 여백을 준다.
    (예전에는 '.ts-dialog > .content { padding: 0 }' 이 이겨서 아이콘이 테두리에 붙었다.) */
 .ts-dialog > .content.dialog-content {
-    -fx-padding: 46 40 6 40;
+    -fx-padding: 14 40 6 40;   /* 위쪽 빈 공간만 줄임 (나머지 간격은 그대로) */
 }
 
 .dialog-icon {
@@ -1502,7 +1502,7 @@
 }
 
 .ts-dialog > .button-bar {
-    -fx-padding: 16 38 40 38;
+    -fx-padding: 16 22 40 38;   /* 오른쪽 여백을 줄여 삭제 · 취소 버튼을 오른쪽으로 */
 }
 
 .ts-dialog > .button-bar > .container {
@@ -1980,26 +1980,131 @@
     -fx-fill: -ts-ink-muted;
 }
 
+/* ---- 지도에서 장소 찾기 (ui/PlacePicker): 확인 창과 같은 둥근 패널 ---- */
+.place-picker > .content.place-picker-content {
+    -fx-padding: 26 30 4 30;
+}
+
+.place-picker > .button-bar {
+    -fx-padding: 14 30 28 30;
+}
+
+.place-picker-icon {
+    -fx-background-color: -ts-primary-soft;
+    -fx-background-radius: 21;
+}
+
+.place-picker-icon .icon-shape {
+    -fx-fill: -ts-primary-text;
+}
+
+.place-picker-close {
+    -fx-background-color: transparent;
+    -fx-text-fill: -ts-ink-muted;
+    -fx-font-size: 14px;
+    -fx-background-radius: 9;
+    -fx-padding: 6 11 6 11;
+    -fx-cursor: hand;
+}
+
+.place-picker-close:hover {
+    -fx-background-color: -ts-surface-sunk;
+    -fx-text-fill: -ts-ink;
+}
+
+.place-search-box {
+    -fx-background-color: -ts-surface-alt;
+    -fx-background-radius: 11;
+    -fx-border-color: -ts-line-strong;
+    -fx-border-radius: 11;
+    -fx-padding: 0 14 0 14;
+    -fx-min-height: 44;
+    -fx-pref-height: 44;
+}
+
+.place-search-box:focus-within {
+    -fx-border-color: -ts-primary;
+}
+
+.place-search-box .icon-shape {
+    -fx-fill: -ts-ink-muted;
+}
+
+.place-search-field,
+.place-search-field:focused {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-border-width: 0;
+    -fx-padding: 0;
+    -fx-font-size: 13.5px;
+    -fx-text-fill: -ts-ink;
+    -fx-prompt-text-fill: -ts-ink-muted;
+}
+
+.place-search-button {
+    -fx-min-height: 44;
+    -fx-padding: 0 24 0 24;
+}
+
+.place-status {
+    -fx-font-size: 12.5px;
+    -fx-text-fill: -ts-ink-muted;
+}
+
+.place-section-title {
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -ts-ink-soft;
+}
+
 .place-picker .place-results {
     -fx-background-color: -ts-surface-alt;
-    -fx-background-radius: 10;
+    -fx-background-radius: 14;
     -fx-border-color: -ts-line;
-    -fx-border-radius: 10;
-    -fx-padding: 4;
+    -fx-border-radius: 14;
+    -fx-padding: 6;
+}
+
+.place-picker .place-results > .virtual-flow > .clipped-container > .sheet {
+    -fx-background-color: transparent;
 }
 
 .place-results .list-cell {
-    -fx-padding: 8 10 8 10;
+    -fx-background-color: transparent;
+    -fx-background-radius: 10;
+    -fx-padding: 9 10 9 10;
+}
+
+.place-results .list-cell:filled:hover {
+    -fx-background-color: -ts-surface-sunk;
+}
+
+.place-results .list-cell:filled:selected,
+.place-results .list-cell:filled:selected:hover {
+    -fx-background-color: -ts-primary-soft;
+}
+
+.place-results .placeholder .label {
+    -fx-text-fill: -ts-ink-muted;
+    -fx-font-size: 12.5px;
+}
+
+.place-result-icon .icon-shape {
+    -fx-fill: -ts-ink-muted;
+}
+
+.place-results .list-cell:filled:selected .place-result-icon .icon-shape {
+    -fx-fill: -ts-primary-text;
 }
 
 .place-result-name {
-    -fx-font-size: 13px;
+    -fx-font-size: 13.5px;
     -fx-font-weight: bold;
     -fx-text-fill: -ts-ink;
 }
 
 .place-result-address {
-    -fx-font-size: 11px;
+    -fx-font-size: 11.5px;
     -fx-text-fill: -ts-ink-muted;
 }
 
@@ -2007,20 +2112,56 @@
     -fx-text-fill: -ts-primary-strong;
 }
 
-.place-preview {
+.place-preview-frame {
     -fx-background-color: -ts-surface-sunk;
-    -fx-background-radius: 10;
+    -fx-background-radius: 14;
     -fx-border-color: -ts-line;
-    -fx-border-radius: 10;
+    -fx-border-radius: 14;
+}
+
+.place-map-hint {
+    -fx-background-color: -ts-surface;
+    -fx-background-radius: 9;
+    -fx-padding: 6 11 6 11;
+    -fx-font-size: 11.5px;
+    -fx-text-fill: -ts-ink-soft;
+    -fx-effect: dropshadow(gaussian, rgba(16, 32, 64, 0.18), 10, 0, 0, 2);
+}
+
+.place-chosen-card {
+    -fx-background-color: -ts-surface-alt;
+    -fx-background-radius: 12;
+    -fx-border-color: -ts-line;
+    -fx-border-radius: 12;
+    -fx-padding: 11 16 11 16;
+}
+
+.place-chosen-card .icon-shape {
+    -fx-fill: -ts-ink-muted;
+}
+
+.place-chosen-card.place-chosen-set {
+    -fx-background-color: -ts-primary-soft;
+    -fx-border-color: transparent;
+}
+
+.place-chosen-card.place-chosen-set .icon-shape {
+    -fx-fill: -ts-primary-text;
+}
+
+.place-chosen-caption {
+    -fx-font-size: 11px;
+    -fx-text-fill: -ts-ink-muted;
 }
 
 .place-chosen {
-    -fx-font-size: 12.5px;
+    -fx-font-size: 13.5px;
     -fx-text-fill: -ts-ink-soft;
 }
 
-.place-picker > .button-bar {
-    -fx-padding: 8 20 18 20;
+.place-chosen-set .place-chosen {
+    -fx-font-weight: bold;
+    -fx-text-fill: -ts-ink;
 }
 
 /* ---- 크기를 바꿀 수 있는 패널 경계 (여행 상세) ---- */
@@ -2168,4 +2309,64 @@
 /* 로고가 앱 제목줄로 올라간 뒤의 상단바: 뒤로 가기 · 화면 이름이 사이드바 위에서부터 시작 */
 .app-bar-compact {
     -fx-padding: 0 22 0 20;
+}
+
+/* ---- 사이드바 메뉴: 흐리지 않게 (글자는 본문색, 아이콘은 한 단계 연하게) ---- */
+.sidebar .nav-text {
+    -fx-text-fill: -ts-ink;
+}
+
+.sidebar .nav-icon .icon-shape {
+    -fx-fill: -ts-ink-soft;
+}
+
+.sidebar .nav-item:hover .nav-text {
+    -fx-text-fill: -ts-primary-text;
+}
+
+.sidebar .nav-item:hover .nav-icon .icon-shape {
+    -fx-fill: -ts-primary-text;
+}
+
+.sidebar .nav-item-active .nav-text {
+    -fx-text-fill: -ts-primary-text;
+    -fx-font-weight: bold;
+}
+
+.sidebar .nav-item-active .nav-icon .icon-shape {
+    -fx-fill: -ts-primary-text;
+}
+
+/* 아직 갈 수 없는 메뉴(모임 · 여행을 고르기 전)는 구분되게 연하게, 그러나 읽을 수는 있게 */
+.sidebar .nav-item-disabled {
+    -fx-opacity: 0.5;
+}
+
+.sidebar .nav-item-disabled:hover .nav-text {
+    -fx-text-fill: -ts-ink;
+}
+
+.sidebar .nav-item-disabled:hover .nav-icon .icon-shape {
+    -fx-fill: -ts-ink-soft;
+}
+
+/* ---- 사이드바 글꼴: 앱에 넣은 Pretendard (작은 크기에서도 또렷함). 없으면 맑은 고딕 ---- */
+.sidebar .label {
+    -fx-font-family: "Pretendard Medium", "Malgun Gothic", "맑은 고딕", sans-serif;
+}
+
+.sidebar .nav-text {
+    -fx-font-size: 14.5px;
+}
+
+.sidebar .nav-item-active .nav-text,
+.sidebar .sidebar-section-title,
+.sidebar .sidebar-group-name {
+    -fx-font-family: "Pretendard SemiBold", "Malgun Gothic", "맑은 고딕", sans-serif;
+    -fx-font-weight: normal;   /* 글꼴 자체가 굵기를 가지므로 덧칠하지 않는다 */
+}
+
+/* 초대 코드는 사이드바 안에서도 고정폭 글꼴 그대로 */
+.sidebar .sidebar-group-tag {
+    -fx-font-family: "Consolas", "D2Coding", monospace;
 }

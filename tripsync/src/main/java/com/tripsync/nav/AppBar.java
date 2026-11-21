@@ -19,6 +19,7 @@ import com.tripsync.ui.ThemeToggle;
 import com.tripsync.ui.UserMenu;
 
 import javafx.animation.RotateTransition;
+import javafx.beans.InvalidationListener;
 import javafx.geometry.Pos;
 import javafx.geometry.Side;
 import javafx.scene.control.Button;
@@ -37,6 +38,10 @@ import javafx.util.Duration;
 public class AppBar extends HBox {
 
     public static final double BRAND_WIDTH = 236;
+    private static final double SEARCH_MAX = 520;
+    private static final double SEARCH_MIN = 180;
+    /** 검색창과 양옆 버튼들 사이에 남길 간격. */
+    private static final double SEARCH_GAP = 24;
 
     private final Button backButton;
     private final Label screenTitle;
@@ -57,11 +62,6 @@ public class AppBar extends HBox {
         screenTitle = new Label();
         screenTitle.getStyleClass().add("screen-title");
 
-        Region leftSpacer = new Region();
-        Region rightSpacer = new Region();
-        HBox.setHgrow(leftSpacer, Priority.ALWAYS);
-        HBox.setHgrow(rightSpacer, Priority.ALWAYS);
-
         SearchBox searchBox = new SearchBox();
 
         connectionBadge.getStyleClass().add("offline-badge");
@@ -69,19 +69,36 @@ public class AppBar extends HBox {
 
         userMenu = new UserMenu();
 
-        getChildren().addAll(
-                brand,
-                backButton,
-                screenTitle,
-                leftSpacer,
-                searchBox,
-                rightSpacer,
-                connectionBadge,
-                new ThemeToggle(),
-                buildBell(),
-                iconButton(Icons.Glyph.SETTINGS, "설정",
-                        () -> Router.navigate(Route.SETTINGS, "설정")),
+        // 왼쪽(뒤로 가기 · 화면 이름)과 오른쪽(연결 · 테마 · 알림 · 설정 · 사용자)은 양 끝에 붙이고,
+        // 검색창은 그 위에 겹쳐 상단바 한가운데에 둔다. 양쪽 중 넓은 쪽만큼 비켜서 폭을 정한다.
+        HBox left = new HBox(10, backButton, screenTitle);
+        left.setAlignment(Pos.CENTER_LEFT);
+        left.setMinWidth(Region.USE_PREF_SIZE);
+        HBox right = new HBox(10, connectionBadge, new ThemeToggle(), buildBell(),
+                iconButton(Icons.Glyph.SETTINGS, "설정", () -> Router.navigate(Route.SETTINGS, "설정")),
                 userMenu);
+        right.setAlignment(Pos.CENTER_RIGHT);
+        right.setMinWidth(Region.USE_PREF_SIZE);
+        Region gap = new Region();
+        HBox.setHgrow(gap, Priority.ALWAYS);
+        HBox row = new HBox(10, left, gap, right);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.setPickOnBounds(false);   // 빈 곳은 아래(검색창)로 클릭이 통과
+
+        StackPane center = new StackPane(row, searchBox);
+        StackPane.setAlignment(searchBox, Pos.CENTER);
+        HBox.setHgrow(center, Priority.ALWAYS);
+        InvalidationListener fitSearch = obs -> {
+            double side = Math.max(left.getWidth(), right.getWidth());
+            double width = Math.max(SEARCH_MIN, Math.min(SEARCH_MAX, center.getWidth() - 2 * (side + SEARCH_GAP)));
+            searchBox.setPrefWidth(width);
+            searchBox.setMaxWidth(width);
+        };
+        center.widthProperty().addListener(fitSearch);
+        left.widthProperty().addListener(fitSearch);
+        right.widthProperty().addListener(fitSearch);
+
+        getChildren().addAll(brand, center);
 
         Notices.setListener(this::refreshNotices);
         refreshNotices();

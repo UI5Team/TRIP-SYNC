@@ -1,0 +1,9 @@
+Pretendard (Pretendard-Medium.otf, Pretendard-SemiBold.otf)
+Copyright (c) 2023 Kil Hyung-jin
+https://github.com/orioncactus/pretendard
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+License text and FAQ: https://openfontlicense.org (http://scripts.sil.org/OFL)
+
+TripSync bundles these two unmodified font files so the sidebar looks the same on
+every PC (including ones without Pretendard installed).
