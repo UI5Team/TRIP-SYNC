@@ -45,6 +45,10 @@ public final class ServerMain {
         for (String address : lanAddresses()) {
             System.out.println("   " + address + ":" + server.port());
         }
+        System.out.println(" 통신 암호화(TLS) 인증서 지문 (SHA-256):");
+        System.out.println("   " + server.certificateFingerprint());
+        System.out.println("   (앱은 처음 접속할 때 이 지문을 기억합니다. 인증서 파일: " + server.certificateFile() + ")");
+        System.out.println(" DB 백업: " + db.toAbsolutePath().getParent().resolve("backups") + " (켤 때 · 하루마다, 최근 10개)");
         System.out.println(" 종료: Ctrl+C");
         System.out.println("==============================================");
 

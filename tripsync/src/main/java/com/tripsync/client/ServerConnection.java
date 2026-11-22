@@ -14,6 +14,8 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 
+import javax.net.ssl.SSLSocket;
+
 import com.tripsync.data.DataAccessException;
 import com.tripsync.net.Messages.AuthResult;
 import com.tripsync.net.Messages.Push;
@@ -44,6 +46,9 @@ public final class ServerConnection {
     }
 
     private static final int CONNECT_TIMEOUT_MS = 3000;
+    private static final int HANDSHAKE_TIMEOUT_MS = 8000;
+    /** 연결 확인 간격. 서버는 이보다 넉넉히 오래(2분) 아무것도 오지 않으면 연결을 정리한다. */
+    private static final long HEARTBEAT_MS = Long.getLong("tripsync.heartbeatMs", 30_000L);
     private static final int RESPONSE_TIMEOUT_MS = 10000;
     private static final long RETRY_INTERVAL_MS = 2000;
 
@@ -63,6 +68,7 @@ public final class ServerConnection {
     /** close() 로 닫았다 (앱 종료 · 서버 바꾸기). 이때는 뒤에서 다시 접속하지 않는다. */
     private volatile boolean retired;
     private Thread reconnector;
+    private Thread heartbeat;
 
     public ServerConnection(String host, int port) {
         this.host = host;
@@ -138,6 +144,14 @@ public final class ServerConnection {
         if (running != null) {
             running.interrupt();
         }
+        Thread beating;
+        synchronized (this) {
+            beating = heartbeat;
+            heartbeat = null;
+        }
+        if (beating != null) {
+            beating.interrupt();
+        }
     }
 
     // ---- 내부 ------------------------------------------------------------------------
@@ -147,10 +161,35 @@ public final class ServerConnection {
         if (isConnected()) {
             return false;
         }
+        Socket plain = new Socket();
         try {
-            Socket fresh = new Socket();
-            fresh.connect(new InetSocketAddress(host, port), CONNECT_TIMEOUT_MS);
-            fresh.setTcpNoDelay(true);
+            plain.connect(new InetSocketAddress(host, port), CONNECT_TIMEOUT_MS);
+            plain.setTcpNoDelay(true);
+            plain.setKeepAlive(true);
+        } catch (IOException e) {
+            closeQuietly(plain);
+            dropSocket();
+            throw new DataAccessException("서버(" + address() + ")에 연결할 수 없습니다. "
+                    + "서버가 켜져 있는지, 주소가 맞는지 확인해 주세요.", e);
+        }
+        SSLSocket fresh;
+        try {
+            // 통신 암호화(TLS). 서버 인증서는 처음 접속할 때 기억하고 이후로는 같은지 확인한다 (ServerTrust).
+            fresh = (SSLSocket) ServerTrust.socketFactory(host, port).createSocket(plain, host, port, true);
+            fresh.setSoTimeout(HANDSHAKE_TIMEOUT_MS);
+            fresh.startHandshake();
+            fresh.setSoTimeout(0);
+        } catch (IOException e) {
+            closeQuietly(plain);
+            dropSocket();
+            ServerTrust.ChangedException changed = changedCertificate(e);
+            if (changed != null) {
+                throw new ServerTrust.CertificateChangedException(changed);
+            }
+            throw new DataAccessException("서버(" + address() + ")와 보안 연결을 맺지 못했습니다. "
+                    + "주소가 TripSync 서버가 맞는지, 서버를 최신 버전으로 켰는지 확인해 주세요.", e);
+        }
+        try {
             ObjectOutputStream freshOut = Wire.output(fresh.getOutputStream());
             ObjectInputStream in = Wire.input(fresh.getInputStream());
 
@@ -160,8 +199,10 @@ public final class ServerConnection {
             Thread reader = new Thread(() -> readLoop(fresh, in), "tripsync-reader");
             reader.setDaemon(true);
             reader.start();
+            startHeartbeat();
             return true;
         } catch (IOException e) {
+            closeQuietly(fresh);
             dropSocket();
             throw new DataAccessException("서버(" + address() + ")에 연결할 수 없습니다. "
                     + "서버가 켜져 있는지, 주소가 맞는지 확인해 주세요.", e);
@@ -284,6 +325,60 @@ public final class ServerConnection {
                 stateListener.accept(State.CONNECTED);
             }
             return;           // 다시 연결됨 (또는 그 사이 다른 요청이 이미 다시 연결했다)
+        }
+    }
+
+    private static ServerTrust.ChangedException changedCertificate(Throwable error) {
+        for (Throwable t = error; t != null; t = t.getCause()) {
+            if (t instanceof ServerTrust.ChangedException changed) {
+                return changed;
+            }
+        }
+        return null;
+    }
+
+    private static void closeQuietly(Socket socket) {
+        try {
+            socket.close();
+        } catch (IOException ignored) {
+            // 이미 닫혔다.
+        }
+    }
+
+    // ---- 연결 확인 (heartbeat) -------------------------------------------------------
+
+    /**
+     * 연결되어 있는 동안 30초마다 서버에 PING 을 보낸다. 와이파이가 끊기는 등으로 연결이 조용히 죽으면
+     * 응답이 오지 않으므로 끊긴 것으로 보고 다시 접속한다. 서버도 한동안 아무것도 오지 않는 연결을 정리한다.
+     */
+    private synchronized void startHeartbeat() {
+        if (heartbeat != null && heartbeat.isAlive()) {
+            return;
+        }
+        heartbeat = new Thread(this::heartbeatLoop, "tripsync-heartbeat");
+        heartbeat.setDaemon(true);
+        heartbeat.start();
+    }
+
+    private void heartbeatLoop() {
+        while (!retired) {
+            try {
+                Thread.sleep(HEARTBEAT_MS);
+            } catch (InterruptedException e) {
+                return;
+            }
+            Socket current;
+            synchronized (this) {
+                current = socket;
+            }
+            if (current == null) {
+                continue;
+            }
+            try {
+                send(Op.PING);
+            } catch (DataAccessException e) {
+                connectionLost(current);   // 응답이 없거나 끊겼다 → 다시 접속은 reconnector 가 한다
+            }
         }
     }
 

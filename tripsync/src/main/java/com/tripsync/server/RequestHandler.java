@@ -297,6 +297,7 @@ final class RequestHandler {
             throw new DataAccessException("아이디 형식이 올바르지 않습니다.");
         }
         String name = checkName(rawName);
+        LoginGuard.checkRegistration(remoteAddress());
         if (UserStore.isLoginIdTaken(loginId)) {
             throw new DataAccessException("이미 사용 중인 아이디입니다.");
         }
@@ -310,11 +311,23 @@ final class RequestHandler {
     private AuthResult login(String rawLoginId, String password) {
         String loginId = rawLoginId == null ? "" : rawLoginId.trim().toLowerCase();
         char[] secret = password == null ? new char[0] : password.toCharArray();
+        String address = remoteAddress();
+        LoginGuard.checkLogin(loginId, address);
         try {
-            return UserStore.authenticate(loginId, secret).map(this::signIn).orElse(null);
+            AuthResult result = UserStore.authenticate(loginId, secret).map(this::signIn).orElse(null);
+            if (result == null) {
+                LoginGuard.loginFailed(loginId, address);
+            } else {
+                LoginGuard.loginSucceeded(loginId);
+            }
+            return result;
         } finally {
             Passwords.wipe(secret);
         }
+    }
+
+    private String remoteAddress() {
+        return session.address() == null ? "?" : session.address().getHostAddress();
     }
 
     private AuthResult resume(String token) {

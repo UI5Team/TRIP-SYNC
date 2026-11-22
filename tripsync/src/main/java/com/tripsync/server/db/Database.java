@@ -49,6 +49,10 @@ public final class Database {
 
             try (Statement statement = connection.createStatement()) {
                 statement.execute("PRAGMA foreign_keys = ON");
+                // WAL: 쓰기가 빠르고, 저장 중에 서버가 갑자기 꺼져도 DB 파일이 깨질 위험이 적다.
+                statement.execute("PRAGMA journal_mode = WAL");
+                statement.execute("PRAGMA synchronous = NORMAL");
+                statement.execute("PRAGMA busy_timeout = 5000");
             }
 
             applySchema();
@@ -81,6 +85,39 @@ public final class Database {
 
     public static Path path() {
         return databasePath;
+    }
+
+    /**
+     * 지금 DB 를 같은 폴더의 backups/ 에 통째로 복사한다 (서버를 켜 둔 채로도 일관된 복사본).
+     * 최근 keep 개만 남기고 오래된 것은 지운다. Database.LOCK 안에서 부른다.
+     *
+     * 되돌리기: 서버를 끄고, 원하는 백업 파일을 tripsync-server.db 로 복사한 뒤 다시 켠다.
+     * @return 만든 백업 파일
+     */
+    public static Path backup(int keep) {
+        Path dir = databasePath.getParent().resolve("backups");
+        String name = "tripsync-server-" + java.time.LocalDateTime.now()
+                .format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")) + ".db";
+        Path target = dir.resolve(name);
+        try {
+            Files.createDirectories(dir);
+            try (Statement statement = connection().createStatement()) {
+                statement.execute("VACUUM INTO '" + target.toString().replace("'", "''") + "'");
+            }
+            try (var files = Files.list(dir)) {
+                java.util.List<Path> old = files
+                        .filter(f -> f.getFileName().toString().startsWith("tripsync-server-"))
+                        .sorted(java.util.Comparator.comparing(Path::getFileName).reversed())
+                        .skip(Math.max(1, keep))
+                        .toList();
+                for (Path f : old) {
+                    Files.deleteIfExists(f);
+                }
+            }
+            return target;
+        } catch (SQLException | IOException e) {
+            throw new DataAccessException("DB 를 백업하지 못했습니다: " + target, e);
+        }
     }
 
     private static void applySchema() throws SQLException {

@@ -4,8 +4,13 @@ import java.io.EOFException;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.net.InetAddress;
 import java.net.Socket;
 import java.net.SocketException;
+import java.net.SocketTimeoutException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import com.tripsync.data.DataAccessException;
 import com.tripsync.model.AppUser;
@@ -28,6 +33,9 @@ final class ClientSession implements Runnable {
     private final RequestHandler handler;
     private final String remote;
 
+    private static final int MAX_QUEUED_PUSHES = 500;
+    private final ExecutorService pushWriter;
+    private final AtomicInteger queuedPushes = new AtomicInteger();
     private ObjectOutputStream out;
     private volatile AppUser user;
     private volatile String token;
@@ -37,6 +45,11 @@ final class ClientSession implements Runnable {
         this.hub = hub;
         this.handler = new RequestHandler(this, hub);
         this.remote = socket.getRemoteSocketAddress().toString();
+        this.pushWriter = Executors.newSingleThreadExecutor(runnable -> {
+            Thread thread = new Thread(runnable, "tripsync-push");
+            thread.setDaemon(true);
+            return thread;
+        });
     }
 
     @Override
@@ -52,6 +65,8 @@ final class ClientSession implements Runnable {
                     send(handle(request));
                 }
             }
+        } catch (SocketTimeoutException e) {
+            log("2분 동안 아무것도 오지 않아 연결을 정리했습니다");
         } catch (EOFException | SocketException e) {
             // 앱이 연결을 끊었다.
         } catch (IOException | ClassNotFoundException e) {
@@ -120,8 +135,32 @@ final class ClientSession implements Runnable {
 
     // ---- 보내기 ---------------------------------------------------------------------
 
+    /**
+     * 알림은 이 연결 전용 스레드로 보낸다. 상대가 조용히 끊긴 연결이면 쓰기가 오래 걸릴 수 있는데,
+     * 알림은 DB 잠금을 잡은 채 보내므로 직접 보내면 서버 전체가 그동안 멈추기 때문이다.
+     * 보내지 못한 알림이 너무 쌓이면 끊긴 연결로 보고 정리한다.
+     */
     void push(Push push) {
-        send(push);
+        if (queuedPushes.incrementAndGet() > MAX_QUEUED_PUSHES) {
+            log("알림이 너무 밀려 연결을 정리합니다");
+            close();
+            return;
+        }
+        try {
+            pushWriter.execute(() -> {
+                try {
+                    send(push);
+                } finally {
+                    queuedPushes.decrementAndGet();
+                }
+            });
+        } catch (java.util.concurrent.RejectedExecutionException e) {
+            queuedPushes.decrementAndGet();   // 이미 닫힌 연결
+        }
+    }
+
+    InetAddress address() {
+        return socket.getInetAddress();
     }
 
     private synchronized void send(Object message) {
@@ -136,6 +175,7 @@ final class ClientSession implements Runnable {
     }
 
     private void close() {
+        pushWriter.shutdownNow();
         try {
             socket.close();
         } catch (IOException ignored) {

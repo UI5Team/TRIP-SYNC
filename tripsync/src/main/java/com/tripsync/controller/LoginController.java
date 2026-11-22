@@ -5,10 +5,12 @@ import java.util.function.Consumer;
 
 import com.tripsync.client.Api;
 import com.tripsync.client.ServerConnection;
+import com.tripsync.client.ServerTrust;
 import com.tripsync.data.DataAccessException;
 import com.tripsync.data.UserRepository;
 import com.tripsync.model.AppUser;
 import com.tripsync.nav.Session;
+import com.tripsync.ui.Dialogs;
 import com.tripsync.util.Passwords;
 
 import javafx.application.Platform;
@@ -274,6 +276,19 @@ public class LoginController {
             refreshServerLabel();
             serverStatus.setText("연결됨 (" + ms + "ms). 이 주소를 저장했습니다.");
             show(formError, false);
+        } catch (ServerTrust.CertificateChangedException e) {
+            // 서버를 새로 설치하면 인증서가 바뀐다. 사용자가 확인하면 새 인증서를 기억하고 다시 시도한다.
+            probe.close();
+            if (Dialogs.confirm("서버 인증서가 바뀌었습니다",
+                    host + ":" + port + " 서버의 인증서가 이 PC 가 기억하는 것과 다릅니다.",
+                    "서버를 새로 설치했거나 옮긴 경우라면 새 인증서를 믿어도 됩니다. 그런 적이 없다면 '취소' 를 누르세요. "
+                            + "새 인증서 지문: " + e.fingerprint(),
+                    "새 인증서 믿기")) {
+                ServerTrust.forget(host, port);
+                saveServerAddress();
+                return;
+            }
+            serverStatus.setText(e.getMessage());
         } catch (DataAccessException e) {
             serverStatus.setText(e.getMessage());
         } finally {
