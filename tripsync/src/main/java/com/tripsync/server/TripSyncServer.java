@@ -122,7 +122,11 @@ public final class TripSyncServer {
             }
             InetAddress address = socket.getInetAddress();
             AtomicInteger fromAddress = perAddress.computeIfAbsent(address, a -> new AtomicInteger());
-            if (openSockets.size() >= MAX_CONNECTIONS || fromAddress.get() >= MAX_CONNECTIONS_PER_ADDRESS) {
+            // 같은 PC 에서 온 접속(이 PC 의 앱, 또는 Tailscale Funnel 같은 중계 프로그램이 넘겨 준 바깥 사용자들)은
+            // 모두 127.0.0.1 로 보이므로 주소별 제한을 걸지 않는다. 전체 제한은 그대로.
+            boolean limitByAddress = !address.isLoopbackAddress();
+            if (openSockets.size() >= MAX_CONNECTIONS
+                    || (limitByAddress && fromAddress.get() >= MAX_CONNECTIONS_PER_ADDRESS)) {
                 System.err.println("[경고] 접속이 너무 많아 거절했습니다: " + address);
                 closeQuietly(socket);
                 continue;

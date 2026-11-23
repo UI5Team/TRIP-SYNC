@@ -89,6 +89,22 @@
 서버를 켜고 앱을 **두 번** 실행한 뒤, 각각 다른 계정으로 로그인하면 된다.
 한쪽에서 일정을 추가하면 다른 쪽 화면에 바로 나타난다.
 
+### Tailscale Funnel 로 어디서든 접속 (클라우드 · 카드 없이)
+팀원 PC 하나를 서버로 쓰고, Tailscale Funnel 이 인터넷에서 그 PC 로 들어오는 길을 열어 준다.
+앱을 쓰는 사람은 아무것도 설치하지 않는다. 서버 PC 가 켜져 있는 동안만 접속된다.
+
+1. 서버 PC 에 [Tailscale](https://tailscale.com/download) 설치 → Google · GitHub 계정으로 로그인 (무료, 카드 불필요).
+2. tripsync 폴더에서 PowerShell 로 실행:
+   `powershell -ExecutionPolicy Bypass -File packaging\funnel\start-server-funnel.ps1`
+   서버를 새 창에서 켜고(이미 켜져 있으면 그대로) Funnel 을 연 뒤, 앱에 넣을 주소(`이PC이름.xxxx.ts.net`)를 보여 준다.
+   처음이면 Funnel 허용 링크가 나오니 브라우저에서 허용하고 다시 실행한다.
+3. 앱의 로그인 화면 → 서버 `변경` → 그 주소와 포트 **443** → `연결 확인`.
+
+- Funnel 은 암호화된 연결을 풀지 않고 그대로 넘겨 주므로 서버의 TLS · 앱의 인증서 확인이 그대로 동작한다.
+- Funnel 을 거친 접속은 서버에서 모두 127.0.0.1 로 보이므로, 주소(IP)별 제한은 같은 PC 에서 온 접속에 걸지 않는다
+  (아이디별 로그인 제한과 전체 300 접속 제한은 그대로).
+- 끄기: 서버 창을 닫고 `tailscale funnel reset`.
+
 ### 클라우드에 서버 올리기 (어디서든 접속)
 서버를 각자 PC 에서 켜면 같은 공유기 · 와이파이 안에서만 접속된다. 클라우드의 리눅스 서버에 올리면
 인터넷이 되는 곳 어디서든(해외 포함) 같은 서버에 접속한다. 예시는 AWS Lightsail(서울) 기준이고,

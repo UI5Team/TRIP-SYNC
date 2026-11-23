@@ -5,7 +5,6 @@ import java.util.function.Consumer;
 import com.tripsync.data.SettingRepository;
 import com.tripsync.net.Messages.Push;
 import com.tripsync.net.Op;
-import com.tripsync.net.Wire;
 
 /**
  * 앱 전체가 함께 쓰는 서버 연결. data 패키지의 저장소들이 이것으로 서버에 요청한다.
@@ -15,7 +14,12 @@ public final class Api {
 
     public static final String HOST_KEY = "serverHost";
     public static final String PORT_KEY = "serverPort";
-    public static final String DEFAULT_HOST = "localhost";
+    /**
+     * 처음 켠 앱이 접속할 기본 서버: 팀 서버 PC 를 Tailscale Funnel 로 연 주소 (packaging/funnel).
+     * 서버 PC 를 바꾸면 이 값을 바꾼다. 혼자 테스트할 때는 로그인 화면에서 localhost : 7070 으로 바꾼다.
+     */
+    public static final String DEFAULT_HOST = "desktop-gtv1jgr.tail53d91e.ts.net";
+    public static final int DEFAULT_PORT = 443;
 
     private static ServerConnection connection;
     private static Consumer<Push> pushListener = push -> { };
@@ -87,9 +91,9 @@ public final class Api {
     public static int savedPort() {
         try {
             String port = SettingRepository.get(PORT_KEY);
-            return port == null ? Wire.DEFAULT_PORT : Integer.parseInt(port.trim());
+            return port == null ? DEFAULT_PORT : Integer.parseInt(port.trim());
         } catch (NumberFormatException e) {
-            return Wire.DEFAULT_PORT;
+            return DEFAULT_PORT;
         }
     }
 

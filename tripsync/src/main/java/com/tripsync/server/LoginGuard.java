@@ -30,7 +30,7 @@ final class LoginGuard {
     /** 로그인 전에 부른다. 막혀 있으면 남은 시간을 알려 주는 예외. */
     static void checkLogin(String loginId, String address) {
         long now = System.currentTimeMillis();
-        for (String key : new String[] {"id:" + loginId, "ip:" + address}) {
+        for (String key : keys(loginId, address)) {
             Deque<Long> times = recent(failures, key, FAILURE_WINDOW_MS, now);
             if (times.size() >= MAX_FAILURES) {
                 long wait = times.peekLast() + LOCK_MS - now;
@@ -44,7 +44,7 @@ final class LoginGuard {
 
     static void loginFailed(String loginId, String address) {
         long now = System.currentTimeMillis();
-        for (String key : new String[] {"id:" + loginId, "ip:" + address}) {
+        for (String key : keys(loginId, address)) {
             Deque<Long> times = recent(failures, key, FAILURE_WINDOW_MS, now);
             synchronized (times) {
                 times.addLast(now);
@@ -58,6 +58,9 @@ final class LoginGuard {
 
     /** 가입 전에 부른다. 너무 많으면 예외, 아니면 기록한다. */
     static void checkRegistration(String address) {
+        if (isLocal(address)) {
+            return;   // 중계 프로그램을 거친 바깥 사용자들은 모두 같은 주소로 보여 구분할 수 없다
+        }
         long now = System.currentTimeMillis();
         Deque<Long> times = recent(registrations, "ip:" + address, REGISTRATION_WINDOW_MS, now);
         synchronized (times) {
@@ -66,6 +69,20 @@ final class LoginGuard {
             }
             times.addLast(now);
         }
+    }
+
+    /**
+     * 아이디 기준은 늘 적용하고, 주소(IP) 기준은 바깥 주소에서 온 접속에만 적용한다. 같은 PC 에서 온 접속
+     * (Tailscale Funnel 등 중계를 거친 사용자 전체가 127.0.0.1 로 보임)에 주소 기준을 쓰면, 한 사람이 틀린
+     * 비밀번호 때문에 모두의 로그인이 막히기 때문이다.
+     */
+    private static String[] keys(String loginId, String address) {
+        return isLocal(address) ? new String[] {"id:" + loginId} : new String[] {"id:" + loginId, "ip:" + address};
+    }
+
+    private static boolean isLocal(String address) {
+        return address.equals("127.0.0.1") || address.equals("0:0:0:0:0:0:0:1") || address.equals("::1")
+                || address.startsWith("127.");
     }
 
     private static Deque<Long> recent(Map<String, Deque<Long>> map, String key, long window, long now) {

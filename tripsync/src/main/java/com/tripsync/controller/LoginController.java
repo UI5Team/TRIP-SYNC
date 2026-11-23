@@ -260,7 +260,7 @@ public class LoginController {
                 throw new NumberFormatException();
             }
         } catch (NumberFormatException | NullPointerException e) {
-            serverStatus.setText("포트는 1~65535 사이의 숫자로 입력해 주세요. (기본값 7070)");
+            serverStatus.setText("포트는 1~65535 사이의 숫자로 입력해 주세요. (팀 서버 443, 이 PC 에서 켠 서버 7070)");
             return;
         }
         if (host.isEmpty()) {
