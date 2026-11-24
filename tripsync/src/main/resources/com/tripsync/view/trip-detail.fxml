@@ -3,6 +3,7 @@
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
+<?import javafx.scene.control.MenuButton?>
 <?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.control.Separator?>
 <?import javafx.scene.control.SplitPane?>
@@ -37,6 +38,7 @@
             <IconView glyph="CALENDAR" iconSize="14" styleClass="panel-icon" />
             <Label fx:id="dayHeaderLabel" styleClass="day-header-title" text="" />
             <Region HBox.hgrow="ALWAYS" />
+            <HBox fx:id="weatherHolder" alignment="CENTER_RIGHT" />
             <Label fx:id="scheduleCountLabel" styleClass="section-caption" />
         </HBox>
 
@@ -57,10 +59,14 @@
       <items>
         <VBox styleClass="panel" minHeight="220">
             <VBox spacing="11" styleClass="panel-header">
-                <VBox spacing="2">
-                    <Label fx:id="tripTitleLabel" styleClass="detail-trip-title" text="여행" />
-                    <Label fx:id="tripPeriodLabel" styleClass="section-caption" text="" />
-                </VBox>
+                <HBox alignment="CENTER_LEFT" spacing="10">
+                    <VBox spacing="2" HBox.hgrow="ALWAYS">
+                        <Label fx:id="tripTitleLabel" styleClass="detail-trip-title" text="여행" />
+                        <Label fx:id="tripPeriodLabel" styleClass="section-caption" text="" />
+                    </VBox>
+                    <!-- PDF 일정표 (OpenPDF) · 캘린더 파일 .ics (biweekly) -->
+                    <MenuButton fx:id="exportMenu" styleClass="button-secondary" text="내보내기" />
+                </HBox>
                 <!-- 분류 7종 + 전체. 창이 좁으면 다음 줄로 넘어간다. -->
                 <FlowPane fx:id="filterBar" hgap="6" vgap="6" />
             </VBox>

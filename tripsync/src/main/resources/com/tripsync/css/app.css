@@ -2370,3 +2370,34 @@
 .sidebar .sidebar-group-tag {
     -fx-font-family: "Consolas", "D2Coding", monospace;
 }
+
+/* ---- 날씨 (Open-Meteo + Ikonli Weather Icons) ---- */
+.weather-chip {
+    -fx-background-color: -ts-accent-soft;
+    -fx-background-radius: 20;
+    -fx-padding: 3 10 3 9;
+}
+
+.weather-chip .weather-icon {
+    -fx-icon-color: -ts-accent;
+    -fx-icon-size: 15px;
+}
+
+.weather-text {
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -ts-ink;
+}
+
+.weather-chip-muted {
+    -fx-background-color: -ts-surface-sunk;
+}
+
+.weather-chip-muted .weather-icon {
+    -fx-icon-color: -ts-ink-muted;
+}
+
+.weather-chip-muted .weather-text {
+    -fx-font-weight: normal;
+    -fx-text-fill: -ts-ink-muted;
+}

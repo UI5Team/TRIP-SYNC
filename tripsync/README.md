@@ -35,6 +35,8 @@
 | 로그인 | ✓ | 비밀번호는 해시로만 저장, 서버에서 확인 |
 | 지도 | ✓ | OpenStreetMap 타일을 JavaFX Canvas 에 직접 그림 (WebView · API 키 없음) |
 | 장소 검색 | ✓ | OpenStreetMap Nominatim, 서버가 대신 요청 |
+| 날씨 | ✓ | Open-Meteo 일별 예보 (API 키 없음). 여행 상세의 날짜 옆 |
+| 일정 내보내기 | ✓ | PDF 일정표 (OpenPDF) · 캘린더 파일 .ics (biweekly) |
 
 ---
 
@@ -50,7 +52,33 @@
 | 지도 | OpenStreetMap 타일 + Web Mercator 투영 직접 구현 (`ui/map`) |
 | 장소 검색 | OpenStreetMap Nominatim (서버 경유) |
 | 창 제목줄 | 앱이 그린 제목줄(`ui/TitleBar`) + JNA 로 Windows 창 메시지 처리 (`ui/WindowChrome`). 실패하면 Windows 기본 제목줄 |
+| 날씨 | Open-Meteo 예보 API + Ikonli Weather Icons |
+| 내보내기 | OpenPDF (PDF 일정표) · biweekly (iCalendar .ics) |
+| JSON | Gson (Nominatim · Open-Meteo 응답 해석) |
+| 테스트 | JUnit 6 (`mvn test`) |
 | 빌드 | Maven |
+
+### 외부 라이브러리
+
+| 라이브러리 | 버전 | 어디에 쓰나 | 코드 | 라이선스 |
+|---|---|---|---|---|
+| JavaFX | 21.0.2 | 앱 화면 전체 (FXML + CSS) | `controller/`, `resources/.../view` | GPL v2 + Classpath Exception |
+| SQLite JDBC (xerial) | 3.45.3.0 | 서버 DB | `server/db` | Apache 2.0 |
+| JNA | 5.14.0 | Windows 창 메시지 처리 (앱이 그린 제목줄) | `ui/WindowChrome` | Apache 2.0 / LGPL 2.1 |
+| Gson | 2.15.0 | 장소 검색 · 날씨 응답(JSON) 해석. 직접 만들었던 JSON 해석기를 대체 | `server/PlaceSearch`, `data/WeatherService` | Apache 2.0 |
+| OpenPDF | 2.0.5 | 여행 일정표 PDF (한글 글꼴을 PDF 안에 넣음) | `export/ItineraryPdf` | LGPL 2.1 / MPL 2.0 |
+| biweekly | 0.6.8 | 캘린더 파일 .ics (구글 캘린더 · Outlook · 휴대폰 달력으로 가져오기) | `export/CalendarExport` | BSD 2-Clause |
+| Ikonli + Weather Icons | 12.4.0 | 날씨 아이콘 (글꼴 아이콘이라 크기 · 색을 CSS 로) | `ui/WeatherChip` | Apache 2.0 (아이콘 글꼴은 SIL OFL 1.1) |
+| JUnit Jupiter | 6.1.3 | 단위 테스트 (테스트할 때만) | `src/test/java` | EPL 2.0 |
+| slf4j-nop | 2.0.13 | sqlite-jdbc 의 로그 경고 끄기 | — | MIT |
+
+### 외부 서비스 (API)
+
+| 서비스 | 어디에 쓰나 | 조건 · 표시 |
+|---|---|---|
+| OpenStreetMap 타일 | 지도 | 지도 왼쪽 아래에 '© OpenStreetMap contributors' |
+| Nominatim (OpenStreetMap) | 장소 검색 | 초당 1회 이하. 서버가 대신 요청하고 결과를 캐시 |
+| Open-Meteo | 날씨 예보 (오늘부터 16일 뒤까지) | API 키 없음, 비상업 무료. 데이터 CC BY 4.0 — 날씨 칩에 마우스를 올리면 출처 표시 |
 
 ---
 
@@ -84,6 +112,10 @@
 
 > `TripSyncApp` 을 직접 실행하면 *"JavaFX runtime components are missing"* 오류가 날 수 있다.
 > `Launcher` 를 거치면 VM 옵션 설정 없이 실행된다.
+
+### 테스트
+- 터미널: `mvn test` (단위 테스트 28개, 인터넷 연결 없이 돈다)
+- IntelliJ: `src/test/java` 우클릭 → `Run 'All Tests'`
 
 ### 한 PC 에서 둘이 쓰는 것처럼 시연하기
 서버를 켜고 앱을 **두 번** 실행한 뒤, 각각 다른 계정으로 로그인하면 된다.
@@ -147,7 +179,8 @@ src/main/java/com/tripsync/
 ├── model/                    Group, Trip, ScheduleItem … 불변 데이터 (서버와 주고받음)
 ├── data/                     앱 쪽 저장소 — 서버에 요청만 한다
 │   ├── GroupRepository … FriendRepository   서버 요청 (Op) 으로 바꿔 보냄
-│   └── SettingRepository.java               이 PC 의 앱 설정 (서버 주소, 테마, 로그인 토큰)
+│   ├── SettingRepository.java               이 PC 의 앱 설정 (서버 주소, 테마, 로그인 토큰)
+│   └── WeatherService.java                  날씨 예보 (Open-Meteo, 30분 캐시)
 ├── client/                   서버 연결
 │   ├── ServerConnection.java  요청/응답 짝짓기, 서버 알림 받기, 끊기면 다시 접속
 │   └── Api.java               앱 전체가 함께 쓰는 연결
@@ -163,10 +196,15 @@ src/main/java/com/tripsync/
 │   ├── Hub.java               접속 중인 사용자, 알림 보내기
 │   ├── PlaceSearch.java       장소 검색 (Nominatim 대신 요청, 초당 1회 제한, 캐시)
 │   └── db/                    SQLite 저장소 (UserStore, FriendStore, ScheduleStore …)
+├── export/                   내보내기
+│   ├── ItineraryPdf.java      PDF 일정표 (OpenPDF)
+│   ├── CalendarExport.java    캘린더 파일 .ics (biweekly)
+│   └── CffCharset.java        PDF 에 넣는 글꼴의 CID 번호 맞추기 (괄호 · 물결표 빈칸 방지)
 ├── ui/                       재사용 컴포넌트 (사이드바, 아이콘, 테마, 아바타, 토스트 …)
 │   ├── map/                   실제 지도: TileMapView(그리기 · 조작), TileCache(타일 캐시), MapMarker
 │   ├── MapPanel.java          여행 상세의 지도 (일정 핀 · 동선 · 후보)
-│   └── PlacePicker.java       '지도에서 찾기' 창
+│   ├── PlacePicker.java       '지도에서 찾기' 창
+│   └── WeatherChip.java       날짜 옆 날씨 표시 (Ikonli 아이콘)
 └── util/                     초대 코드, 비밀번호 해시(Passwords), 날짜 형식
 
 src/main/resources/com/tripsync/
@@ -175,6 +213,13 @@ src/main/resources/com/tripsync/
 └── css/
     ├── app.css               디자인 시스템 (색 변수·간격·컴포넌트)
     └── dark.css              다크 모드 — app.css 의 색 변수만 다시 정의
+
+src/test/java/com/tripsync/   단위 테스트 (JUnit 6, mvn test)
+├── server/PlaceSearchTest    장소 검색 응답 해석
+├── server/LoginGuardTest     로그인 5번 실패 차단
+├── data/WeatherServiceTest   날씨 응답 해석 · 예보 범위 · 날씨 코드
+├── export/ExportTest         PDF · .ics 를 만든 뒤 다시 읽어 내용 확인
+└── util/CoreLogicTest        비밀번호 해시 · 초대 코드 · 좌표
 ```
 
 ### 계층 구조
@@ -297,6 +342,8 @@ src/main/resources/com/tripsync/
 5. 이서준: 같은 여행을 열어 일정을 추가 → 김민지 화면에 바로 나타나고 '이서준 님이 추가' 가 보인다.
 6. 이서준: 일정 편집에서 `지도에서 찾기` 로 `海遊館` 을 골라 저장 → 두 사람 지도에 새 핀이 생긴다.
 7. 친구가 아닌 사람은 초대 코드로 참여할 수 있다 (모임 상세의 `복사` → 상대가 `코드로 참여`).
+8. 여행 상세의 날짜 옆에 그날 날씨가 보인다 (오늘부터 16일 안의 날짜). 오른쪽 위 `내보내기` →
+   `PDF 일정표로 저장` 으로 일정표 PDF, `캘린더 파일(.ics)로 저장` 으로 구글 캘린더 · 휴대폰 달력에 넣을 파일.
 
 ---
 
@@ -314,6 +361,7 @@ src/main/resources/com/tripsync/
 | 8 | 자바 소켓 서버, 친구, 설정, 실시간 일정 공유 | ✅ |
 | 9 | 실제 지도 (OpenStreetMap), 장소 검색, 일정 · 후보 위치 | ✅ |
 | 10 | 전체 기능 점검 · 시연 대비 (창 크기, 자동 재연결, 알림, 오프라인 지도) | ✅ |
+| 11 | 외부 라이브러리 · API (날씨, PDF · 캘린더 내보내기, 아이콘, JSON, 단위 테스트) | ✅ |
 
 ### 6단계: 버그 수정 · 다크 모드
 - 일정을 저장 · 취소하고 돌아오면 보던 날짜 · 분류 필터 · 일/주/월 보기가 그대로 유지된다.
@@ -359,6 +407,20 @@ src/main/resources/com/tripsync/
 - 여행 상세의 패널 경계를 끌어 크기 조절 (왼쪽 일정 ↔ 오른쪽, 지도 ↔ 위시리스트). 정한 크기는 유지된다.
 - 알림 토스트가 겹쳐 보이던 문제 → 아래에서부터 쌓고, 친구 알림은 파란색으로 4.5초 표시.
 - 삭제 확인 창의 아이콘이 테두리에 붙던 여백 문제 수정.
+
+### 11단계: 외부 라이브러리 · API
+- 날씨 (Open-Meteo + Ikonli): 여행 상세의 날짜 옆에 그날 첫 장소(위치가 있는 일정, 없으면 후보 장소)의
+  날씨와 최고 · 최저 기온. 예보는 오늘부터 16일 뒤까지만 있어서 더 먼 날은 '예보 전', 지난 날은 '지난 날'.
+  백그라운드에서 불러오고(화면이 멈추지 않음) 30분 동안 캐시한다. 그사이 다른 날짜로 옮기면 늦게 온 결과는 버린다.
+- 내보내기 (OpenPDF · biweekly): 여행 상세 오른쪽 위 `내보내기`. PDF 는 날짜별 일정 표와 공동 위시리스트,
+  .ics 는 시간이 있는 일정은 1시간 일정, 시간이 없는 일정은 하루 종일 일정으로 넣고 위치(GEO)도 함께 넣는다.
+- 장소 검색 응답을 읽던 직접 만든 JSON 해석기(`util/Json`)를 Gson 으로 바꿨다.
+- 문제 해결: PDF 에서 괄호 · 물결표 · 따옴표가 빈칸으로 나왔다. OpenPDF 는 글자를 글리프 번호(GID)로 적고,
+  PDF 뷰어는 CFF 글꼴에서 그 번호를 CID 로 읽는데, Pretendard 는 일부 글자의 두 번호가 다르다
+  (예: '(' 는 GID 13265, CID 13273). PDF 에 넣는 글꼴 사본만 CID = GID 로 맞춰 해결했다 (`export/CffCharset`).
+  `ExportTest` 가 PDF 안에 실제로 들어간 글꼴까지 확인한다.
+- OpenPDF 3.x 는 Java 21 이상이 필요해서, Java 17 에서 도는 2.0.5 를 쓴다.
+- 단위 테스트 28개 (JUnit 6): 화면 없이 빠르게 도는 핵심 로직 테스트. 네트워크는 쓰지 않는다.
 
 ---
 

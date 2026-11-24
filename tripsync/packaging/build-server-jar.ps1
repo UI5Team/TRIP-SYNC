@@ -22,7 +22,8 @@ $jarFile = Join-Path $dist 'tripsync-server.jar'
 $deps = @(
     'org\xerial\sqlite-jdbc\3.45.3.0\sqlite-jdbc-3.45.3.0.jar',
     'org\slf4j\slf4j-api\2.0.13\slf4j-api-2.0.13.jar',
-    'org\slf4j\slf4j-nop\2.0.13\slf4j-nop-2.0.13.jar'
+    'org\slf4j\slf4j-nop\2.0.13\slf4j-nop-2.0.13.jar',
+    'com\google\code\gson\gson\2.15.0\gson-2.15.0.jar'
 ) | ForEach-Object { Join-Path $m2 $_ }
 
 foreach ($dep in $deps) {

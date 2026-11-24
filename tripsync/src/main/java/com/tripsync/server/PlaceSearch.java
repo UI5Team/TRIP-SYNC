@@ -14,10 +14,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
+import com.google.gson.JsonParser;
 import com.tripsync.data.DataAccessException;
 import com.tripsync.model.GeoPoint;
 import com.tripsync.net.Messages.Place;
-import com.tripsync.util.Json;
 
 /**
  * 장소 이름 → 좌표 검색. OpenStreetMap 의 Nominatim 을 서버가 대신 부른다.
@@ -110,27 +114,29 @@ final class PlaceSearch {
         }
     }
 
-    /** Nominatim jsonv2 응답(배열)에서 이름 · 주소 · 좌표만 꺼낸다. */
+    /** Nominatim jsonv2 응답(배열)에서 이름 · 주소 · 좌표만 꺼낸다. JSON 해석은 Gson(Google) 라이브러리. */
     static List<Place> parse(String body) {
-        Object root;
+        JsonArray items;
         try {
-            root = Json.parse(body);
-        } catch (IllegalArgumentException e) {
+            JsonElement root = JsonParser.parseString(body);
+            if (!root.isJsonArray()) {
+                throw new DataAccessException("장소 검색 결과 형식이 예상과 다릅니다.");
+            }
+            items = root.getAsJsonArray();
+        } catch (JsonParseException | IllegalStateException e) {
             throw new DataAccessException("장소 검색 결과를 읽지 못했습니다.", e);
         }
-        if (!(root instanceof List<?> items)) {
-            throw new DataAccessException("장소 검색 결과 형식이 예상과 다릅니다.");
-        }
         List<Place> places = new ArrayList<>();
-        for (Object item : items) {
-            if (!(item instanceof Map<?, ?> map)) {
+        for (JsonElement element : items) {
+            if (!element.isJsonObject()) {
                 continue;
             }
+            JsonObject item = element.getAsJsonObject();
             try {
-                double lat = Double.parseDouble(String.valueOf(map.get("lat")));
-                double lng = Double.parseDouble(String.valueOf(map.get("lon")));
-                String address = map.get("display_name") == null ? "" : map.get("display_name").toString();
-                String name = map.get("name") == null ? "" : map.get("name").toString();
+                double lat = item.get("lat").getAsDouble();      // Nominatim 은 좌표를 문자열로 준다 ("34.68")
+                double lng = item.get("lon").getAsDouble();
+                String address = text(item, "display_name");
+                String name = text(item, "name");
                 // OSM 이름에는 '오사카성;오사카 성' 처럼 여러 표기가 ; 로 이어져 있을 수 있다.
                 int semicolon = name.indexOf(';');
                 if (semicolon > 0) {
@@ -145,10 +151,16 @@ final class PlaceSearch {
                     address = address.substring(comma + 1).trim();
                 }
                 places.add(new Place(name.trim(), address, new GeoPoint(lat, lng)));
-            } catch (IllegalArgumentException | NullPointerException e) {
+            } catch (IllegalArgumentException | IllegalStateException | NullPointerException
+                     | UnsupportedOperationException e) {
                 // 좌표가 없거나 잘못된 항목은 건너뛴다.
             }
         }
         return List.copyOf(places);
+    }
+
+    private static String text(JsonObject item, String key) {
+        JsonElement value = item.get(key);
+        return value == null || value.isJsonNull() ? "" : value.getAsString();
     }
 }

@@ -40,6 +40,7 @@ fetch() {   # 경로 파일 SHA-256
 fetch org/xerial/sqlite-jdbc/3.45.3.0 sqlite-jdbc-3.45.3.0.jar cd55db695548e9b1ba38070109f809052e9ed377256f6218b9e4cd4ee603ab55
 fetch org/slf4j/slf4j-api/2.0.13       slf4j-api-2.0.13.jar      e7c2a48e8515ba1f49fa637d57b4e2f590b3f5bd97407ac699c3aa5efb1204a9
 fetch org/slf4j/slf4j-nop/2.0.13       slf4j-nop-2.0.13.jar      8962a107b4a8bdf80b6c17e470cd3614ad3329643833ff5cf0c60c7dce9deaac
+fetch com/google/code/gson/gson/2.15.0  gson-2.15.0.jar           96d3dd843dc2911de01cdabcd50064cb9e860353102a0a78c96fd833d396fc7d
 
 echo "== 3/5 서버 컴파일 · 실행 파일 만들기"
 SRC="$TRIPSYNC_DIR/src/main/java"
@@ -47,7 +48,7 @@ mkdir -p "$BUILD_DIR/classes/com/tripsync/db"
 find "$SRC/com/tripsync/server" "$SRC/com/tripsync/net" "$SRC/com/tripsync/model" "$SRC/com/tripsync/util" \
      -name '*.java' > "$BUILD_DIR/sources.txt"
 echo "$SRC/com/tripsync/data/DataAccessException.java" >> "$BUILD_DIR/sources.txt"
-CP="$BUILD_DIR/lib/sqlite-jdbc-3.45.3.0.jar:$BUILD_DIR/lib/slf4j-api-2.0.13.jar:$BUILD_DIR/lib/slf4j-nop-2.0.13.jar"
+CP="$BUILD_DIR/lib/sqlite-jdbc-3.45.3.0.jar:$BUILD_DIR/lib/slf4j-api-2.0.13.jar:$BUILD_DIR/lib/slf4j-nop-2.0.13.jar:$BUILD_DIR/lib/gson-2.15.0.jar"
 javac -encoding UTF-8 --release 17 -cp "$CP" -d "$BUILD_DIR/classes" @"$BUILD_DIR/sources.txt"
 cp "$TRIPSYNC_DIR/src/main/resources/com/tripsync/db/schema.sql" "$BUILD_DIR/classes/com/tripsync/db/"
 (

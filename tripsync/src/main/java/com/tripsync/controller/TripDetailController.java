@@ -1,19 +1,29 @@
 package com.tripsync.controller;
 
+import java.io.File;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.file.Files;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 
 import com.tripsync.data.DataAccessException;
 import com.tripsync.data.GroupRepository;
 import com.tripsync.data.SampleData;
 import com.tripsync.data.ScheduleRepository;
 import com.tripsync.data.TripRepository;
+import com.tripsync.data.WeatherService;
 import com.tripsync.data.WishlistRepository;
+import com.tripsync.export.CalendarExport;
+import com.tripsync.export.ItineraryPdf;
 import com.tripsync.model.Category;
+import com.tripsync.model.GeoPoint;
 import com.tripsync.model.ScheduleItem;
 import com.tripsync.model.Trip;
 import com.tripsync.model.WishlistItem;
@@ -28,21 +38,26 @@ import com.tripsync.ui.MapPanel;
 import com.tripsync.ui.MonthCalendar;
 import com.tripsync.ui.TimelineRow;
 import com.tripsync.ui.Toast;
+import com.tripsync.ui.WeatherChip;
 import com.tripsync.util.Dates;
 
+import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
-import javafx.scene.control.SplitPane;
 import javafx.scene.control.Label;
+import javafx.scene.control.MenuButton;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.OverrunStyle;
+import javafx.scene.control.SplitPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.stage.FileChooser;
 
 public class TripDetailController implements RoutedController {
 
@@ -61,6 +76,8 @@ public class TripDetailController implements RoutedController {
     @FXML private HBox wishTabBar;
     @FXML private HBox wishStrip;
     @FXML private Button manageWishlistButton;
+    @FXML private HBox weatherHolder;
+    @FXML private MenuButton exportMenu;
     @FXML private SplitPane mainSplit;
     @FXML private SplitPane rightSplit;
     @FXML private VBox leftPanel;
@@ -68,6 +85,7 @@ public class TripDetailController implements RoutedController {
 
     private final MonthCalendar calendar = new MonthCalendar();
     private final MapPanel map = new MapPanel();
+    private final WeatherChip weather = new WeatherChip();
 
     private Trip trip;
     private LocalDate selectedDate;
@@ -84,6 +102,7 @@ public class TripDetailController implements RoutedController {
         calendar.setOnDateSelected(this::onDateSelected);
 
         mapHolder.getChildren().add(map);
+        weatherHolder.getChildren().add(weather);
         map.setOnScheduleSelected(this::selectSchedule);
 
         addScheduleButton.setOnAction(e -> openEditor(null, null));
@@ -92,6 +111,87 @@ public class TripDetailController implements RoutedController {
         buildViewModeBar();
         buildFilterBar();
         installSplits();
+        buildExportMenu();
+    }
+
+    // ---- 내보내기: PDF 일정표 (OpenPDF) · 캘린더 파일 (biweekly) ------------------------------
+
+    private void buildExportMenu() {
+        MenuItem pdf = new MenuItem("PDF 일정표로 저장");
+        pdf.setOnAction(e -> export("PDF 일정표", "일정표.pdf", "PDF 문서", "*.pdf", file -> {
+            try (OutputStream out = Files.newOutputStream(file.toPath())) {
+                ItineraryPdf.write(trip, groupName(), ScheduleRepository.findAllByTrip(trip.id()),
+                        WishlistRepository.findAllByTrip(trip.id()), out);
+            }
+        }));
+        MenuItem ics = new MenuItem("캘린더 파일(.ics)로 저장 — 구글 · Outlook · 휴대폰");
+        ics.setOnAction(e -> export("캘린더 파일", "일정.ics", "iCalendar 파일", "*.ics", file -> {
+            try (OutputStream out = Files.newOutputStream(file.toPath())) {
+                CalendarExport.write(trip, ScheduleRepository.findAllByTrip(trip.id()), ZoneId.systemDefault(), out);
+            }
+        }));
+        exportMenu.getItems().setAll(pdf, ics);
+    }
+
+    /** 저장할 곳을 고르면 뒤에서 파일을 만들고, 다 되면 알려 주고 바로 연다. */
+    private void export(String what, String suffix, String typeName, String pattern, Exporter exporter) {
+        if (trip == null) {
+            return;
+        }
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle(what + " 저장");
+        // 파일 이름에 쓸 수 없는 글자(\ / : * ? " < > |)는 _ 로 바꾼다.
+        chooser.setInitialFileName(trip.title().replaceAll("[\\\\/:*?\"<>|]", "_") + " " + suffix);
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(typeName, pattern));
+        File file = chooser.showSaveDialog(exportMenu.getScene().getWindow());
+        if (file == null) {
+            return;
+        }
+        exportMenu.setDisable(true);
+        CompletableFuture.runAsync(() -> {
+            try {
+                exporter.write(file);
+            } catch (IOException e) {
+                throw new DataAccessException(e.getMessage(), e);
+            }
+        }).whenComplete((done, error) -> Platform.runLater(() -> {
+            exportMenu.setDisable(false);
+            if (error != null) {
+                Throwable cause = error.getCause() != null ? error.getCause() : error;
+                Toast.warn(what + "을(를) 만들지 못했습니다. " + cause.getMessage());
+                return;
+            }
+            Toast.success(what + "을(를) 저장했습니다: " + file.getName());
+            openFile(file);
+        }));
+    }
+
+    @FunctionalInterface
+    private interface Exporter {
+        void write(File file) throws IOException;
+    }
+
+    private String groupName() {
+        try {
+            return GroupRepository.findById(trip.groupId()).map(group -> group.name()).orElse(null);
+        } catch (DataAccessException e) {
+            return null;
+        }
+    }
+
+    /** 만든 파일을 기본 프로그램(PDF 뷰어 · 캘린더)으로 연다. 열 수 없으면 조용히 넘어간다. */
+    private static void openFile(File file) {
+        Thread opener = new Thread(() -> {
+            try {
+                if (java.awt.Desktop.isDesktopSupported()) {
+                    java.awt.Desktop.getDesktop().open(file);
+                }
+            } catch (IOException | RuntimeException e) {
+                // 연결된 프로그램이 없으면 파일만 남긴다.
+            }
+        }, "tripsync-open-file");
+        opener.setDaemon(true);
+        opener.start();
     }
 
     /**
@@ -279,6 +379,59 @@ public class TripDetailController implements RoutedController {
         }
         dayHeaderLabel.setText(Dates.full(selectedDate));
         refreshFiltered();
+        refreshWeather();
+    }
+
+    /**
+     * 고른 날의 날씨 (Open-Meteo). 장소는 그날 위치가 있는 첫 일정, 없으면 위치가 있는 후보 장소.
+     * 네트워크를 기다리는 동안 화면이 멈추지 않도록 뒤에서 불러오고, 그사이 날짜를 바꿨으면 결과를 버린다.
+     */
+    private void refreshWeather() {
+        GeoPoint place = null;
+        String placeName = "";
+        for (ScheduleItem item : daySchedules) {
+            if (item.hasLocation()) {
+                place = item.location();
+                placeName = item.placeName();
+                break;
+            }
+        }
+        if (place == null) {
+            for (WishlistItem wish : wishes) {
+                if (wish.hasLocation()) {
+                    place = wish.location();
+                    placeName = wish.placeName();
+                    break;
+                }
+            }
+        }
+        if (place == null) {
+            weather.hide();   // 위치를 정한 곳이 없으면 날씨를 알 수 없다
+            return;
+        }
+        LocalDate date = selectedDate;
+        if (!WeatherService.inForecastRange(date, LocalDate.now())) {
+            weather.showOutOfRange(date);
+            return;
+        }
+        weather.showLoading();
+        GeoPoint where = place;
+        String name = placeName;
+        Trip asked = trip;
+        CompletableFuture.supplyAsync(() -> WeatherService.daily(where, date))
+                .whenComplete((forecast, error) -> Platform.runLater(() -> {
+                    if (trip != asked || !date.equals(selectedDate)) {
+                        return;   // 그사이 다른 날 · 여행으로 옮겼다
+                    }
+                    if (error != null) {
+                        Throwable cause = error.getCause() != null ? error.getCause() : error;
+                        weather.showError(cause.getMessage());
+                    } else if (forecast.isPresent()) {
+                        weather.showForecast(forecast.get(), name);
+                    } else {
+                        weather.showOutOfRange(date);
+                    }
+                }));
     }
 
     private void refreshFiltered() {
