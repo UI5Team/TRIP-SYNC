@@ -6,14 +6,17 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 
+import com.tripsync.data.RouteService;
 import com.tripsync.model.Category;
 import com.tripsync.model.GeoPoint;
 import com.tripsync.model.ScheduleItem;
 import com.tripsync.model.WishlistItem;
 import com.tripsync.ui.map.MapMarker;
+import com.tripsync.ui.map.RouteLine;
 import com.tripsync.ui.map.TileMapView;
 import com.tripsync.util.Dates;
 
+import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Label;
@@ -28,11 +31,18 @@ import javafx.scene.paint.Color;
  *
  * 위치가 지정된 일정만 지도에 나온다. 위치가 없는 일정 수는 오른쪽 위에 알려 준다
  * (일정 편집의 '지도에서 찾기' 로 위치를 정할 수 있다).
+ *
+ * 동선은 먼저 장소 사이를 점선 직선으로 잇고, 실제 길(RouteService, OSRM)이 도착하면 길을 따라 다시 그린다.
+ * 구간마다 '도보 12분 · 0.9km' 이름표가 붙고, 오른쪽 아래에 그날 총 이동 거리 · 시간이 나온다.
  */
 public class MapPanel extends StackPane {
 
     private final TileMapView map = new TileMapView();
     private final Label missingLabel = new Label();
+    private final Label routeSummary = new Label();
+    private final Tooltip routeSummaryTip = new Tooltip();
+    /** 지금 실제 길을 받아 두었거나 받는 중인 장소 목록. 같으면 다시 묻지 않는다. */
+    private List<GeoPoint> routedStops = List.of();
 
     private List<ScheduleItem> schedules = List.of();
     private List<WishlistItem> wishes = List.of();
@@ -116,6 +126,7 @@ public class MapPanel extends StackPane {
         map.setMarkers(markers);
         map.setRoute(route);
         map.setRouteVisible(showRoute);
+        requestRoadRoute(route);
 
         boolean noSchedulePins = route.isEmpty();
         map.setEmptyMessage(noSchedulePins
@@ -132,6 +143,56 @@ public class MapPanel extends StackPane {
             lastMarkerKeys = keys;
             map.fitToMarkers();
         }
+    }
+
+    /** 장소 목록이 바뀌었을 때만 실제 길을 새로 구한다. 늦게 온 예전 결과는 버린다. */
+    private void requestRoadRoute(List<GeoPoint> stops) {
+        if (stops.equals(routedStops)) {
+            return;
+        }
+        List<GeoPoint> asked = List.copyOf(stops);
+        routedStops = asked;
+        map.setRoadRoute(List.of());
+        map.setAttributionExtra(null);
+        if (asked.size() < 2) {
+            showSummary(null, null);
+            return;
+        }
+        showSummary("길 찾는 중…", "장소 사이의 실제 길과 이동 시간을 불러오는 중입니다.");
+        RouteService.dayRoute(asked).whenComplete((result, error) -> Platform.runLater(() -> {
+            if (!asked.equals(routedStops)) {
+                return;   // 그사이 다른 날 · 다른 장소로 바뀌었다
+            }
+            if (error != null || result == null || result.isEmpty()) {
+                showSummary("직선으로 표시", "실제 길을 불러오지 못해 장소 사이를 직선으로 이었습니다.\n"
+                        + "인터넷 연결을 확인해 주세요. 30초 뒤 다시 열면 다시 시도합니다.");
+                return;
+            }
+            RouteService.DayRoute day = result.get();
+            List<RouteLine> lines = new ArrayList<>();
+            StringBuilder detail = new StringBuilder();
+            for (int i = 0; i < day.legs().size(); i++) {
+                RouteService.Leg leg = day.legs().get(i);
+                lines.add(new RouteLine(leg.path(), leg.mode() == RouteService.Mode.WALK, leg.mode().label(),
+                        leg.detail()));
+                detail.append(i + 1).append(" → ").append(i + 2).append("   ")
+                        .append(leg.mode().label()).append(' ').append(leg.detail()).append('\n');
+            }
+            map.setRoadRoute(lines);
+            map.setAttributionExtra(RouteService.ATTRIBUTION);
+            showSummary(day.summary(), detail
+                    + "\n걸어서 20분 이하면 도보, 그보다 멀면 차량 기준입니다."
+                    + "\n(대중교통 · 교통 체증은 반영하지 않습니다)"
+                    + "\n" + RouteService.ATTRIBUTION + " (OpenStreetMap 데이터)");
+        }));
+    }
+
+    private void showSummary(String text, String tooltip) {
+        boolean show = text != null;
+        routeSummary.setText(show ? text : "");
+        routeSummary.setVisible(show);
+        routeSummary.setManaged(show);
+        routeSummaryTip.setText(tooltip == null ? "" : tooltip);
     }
 
     private VBox buildZoomControls() {
@@ -164,6 +225,11 @@ public class MapPanel extends StackPane {
         Label text = new Label("이동 경로 보기");
         text.getStyleClass().add("map-toggle-text");
 
+        routeSummary.getStyleClass().add("map-toggle-summary");
+        routeSummary.setTooltip(routeSummaryTip);
+        routeSummary.setVisible(false);
+        routeSummary.setManaged(false);
+
         Label knob = new Label();
         knob.getStyleClass().addAll("map-toggle-knob", "map-toggle-knob-on");
 
@@ -173,7 +239,7 @@ public class MapPanel extends StackPane {
         track.setPrefSize(38, 22);
         StackPane.setAlignment(knob, Pos.CENTER_RIGHT);
 
-        HBox toggle = new HBox(9, dash, text, track);
+        HBox toggle = new HBox(9, dash, text, routeSummary, track);
         toggle.setAlignment(Pos.CENTER_LEFT);
         toggle.getStyleClass().add("map-toggle");
         toggle.setMaxSize(HBox.USE_PREF_SIZE, HBox.USE_PREF_SIZE);

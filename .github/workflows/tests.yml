@@ -1,0 +1,49 @@
+# GitHub Actions: main 에 올리거나 PR 을 열 때마다 GitHub 서버에서 단위 테스트(mvn test)를 자동으로 돌린다.
+# 결과는 저장소의 Actions 탭과 README 의 배지에서 볼 수 있다. 실패하면 테스트 보고서를 내려받을 수 있다.
+name: tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tripsync/**'
+      - '.github/workflows/tests.yml'
+  pull_request:
+    paths:
+      - 'tripsync/**'
+      - '.github/workflows/tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: mvn test (Java 17)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: tripsync
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Java 17 설치
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: tripsync/pom.xml
+
+      - name: 단위 테스트
+        run: mvn --batch-mode --no-transfer-progress test
+
+      - name: 테스트 보고서 보관 (실패했을 때)
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: surefire-reports
+          path: tripsync/target/surefire-reports
+          if-no-files-found: ignore
+          retention-days: 14

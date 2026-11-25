@@ -1,5 +1,7 @@
 # TripSync
 
+[![tests](https://github.com/UI5Team/TRIP-SYNC/actions/workflows/tests.yml/badge.svg)](https://github.com/UI5Team/TRIP-SYNC/actions/workflows/tests.yml)
+
 **지능형 UI/UX 프로그래밍 · 5조**
 
 모임을 만들고 친구들과 함께 여행 일정을 짜는 **JavaFX 데스크톱 앱 + 자바 소켓 서버**.
@@ -35,6 +37,7 @@
 | 로그인 | ✓ | 비밀번호는 해시로만 저장, 서버에서 확인 |
 | 지도 | ✓ | OpenStreetMap 타일을 JavaFX Canvas 에 직접 그림 (WebView · API 키 없음) |
 | 장소 검색 | ✓ | OpenStreetMap Nominatim, 서버가 대신 요청 |
+| 실제 이동 경로 | ✓ | OSRM 경로 탐색 (API 키 없음). 구간마다 도보 / 차량 자동 선택, 이동 시간 · 거리 |
 | 날씨 | ✓ | Open-Meteo 일별 예보 (API 키 없음). 여행 상세의 날짜 옆 |
 | 일정 내보내기 | ✓ | PDF 일정표 (OpenPDF) · 캘린더 파일 .ics (biweekly) |
 
@@ -55,8 +58,10 @@
 | 날씨 | Open-Meteo 예보 API + Ikonli Weather Icons |
 | 내보내기 | OpenPDF (PDF 일정표) · biweekly (iCalendar .ics) |
 | JSON | Gson (Nominatim · Open-Meteo 응답 해석) |
-| 테스트 | JUnit 6 (`mvn test`) |
+| 길 찾기 | OSRM (FOSSGIS 공개 서버, OpenStreetMap 데이터) |
+| 테스트 | JUnit 6 (`mvn test`) + GitHub Actions 로 main 에 올릴 때마다 자동 실행 |
 | 빌드 | Maven |
+| 배포 | jlink (필요한 자바만 담은 런타임) + jpackage (exe) — 자바 설치 없이 실행 |
 
 ### 외부 라이브러리
 
@@ -79,6 +84,8 @@
 | OpenStreetMap 타일 | 지도 | 지도 왼쪽 아래에 '© OpenStreetMap contributors' |
 | Nominatim (OpenStreetMap) | 장소 검색 | 초당 1회 이하. 서버가 대신 요청하고 결과를 캐시 |
 | Open-Meteo | 날씨 예보 (오늘부터 16일 뒤까지) | API 키 없음, 비상업 무료. 데이터 CC BY 4.0 — 날씨 칩에 마우스를 올리면 출처 표시 |
+| OSRM (FOSSGIS 경로 서버) | 일정 사이 실제 길 · 이동 시간 | API 키 없음. 초당 1회 이하(요청을 줄 세워 1.1초 간격), 결과 캐시. 지도 왼쪽 아래 '경로 OSRM · FOSSGIS' 표시, 누르면 OpenStreetMap '지도 고치기' 안내 |
+| GitHub Actions | 자동 테스트 (CI) | 공개 저장소 무료. `.github/workflows/tests.yml` |
 
 ---
 
@@ -114,8 +121,24 @@
 > `Launcher` 를 거치면 VM 옵션 설정 없이 실행된다.
 
 ### 테스트
-- 터미널: `mvn test` (단위 테스트 28개, 인터넷 연결 없이 돈다)
+- 터미널: `mvn test` (단위 테스트 34개, 인터넷 연결 없이 돈다)
 - IntelliJ: `src/test/java` 우클릭 → `Run 'All Tests'`
+- 자동 테스트: main 에 올리면 GitHub 가 같은 테스트를 돌린다. 결과는 저장소의 **Actions** 탭과
+  이 문서 맨 위의 `tests` 배지(초록 = 통과)에서 본다.
+
+### 배포판 만들기 (자바 없이 실행되는 exe)
+tripsync 폴더에서 PowerShell 로 실행:
+`powershell -ExecutionPolicy Bypass -File packaging\build-app.ps1`
+
+- 결과: `packaging\dist\TripSync\` 폴더와 그 폴더를 묶은 `packaging\dist\TripSync-1.0.0-windows.zip` (약 65MB).
+- 다른 PC: zip 을 풀고 `TripSync\TripSync.exe` 를 실행한다. 자바 설치 · 관리자 권한이 필요 없다.
+  폴더 안의 파일을 따로 떼어 내면 실행되지 않으니 폴더째 옮긴다.
+- 서버 PC: 같은 폴더의 `TripSync-Server.exe` 로 IntelliJ 없이 서버를 켤 수 있다 (콘솔 창, 데이터는 예전과 같은
+  `사용자 폴더\TripSyncServer`). Funnel 은 서버를 켠 뒤 예전처럼 `tailscale funnel` 로 연다.
+- 만드는 방법: 소스 컴파일 → `tripsync.jar` → jlink 로 앱에 필요한 자바 모듈만 담은 런타임 → jpackage 로 exe.
+  설치 마법사(.msi)는 WiX Toolset 이 있어야 해서 만들지 않았다.
+- 처음 실행할 때 Windows SmartScreen 이 '알 수 없는 게시자' 라고 막으면 `추가 정보` → `실행` 을 누른다
+  (코드 서명 인증서가 없어서 생기는 안내).
 
 ### 한 PC 에서 둘이 쓰는 것처럼 시연하기
 서버를 켜고 앱을 **두 번** 실행한 뒤, 각각 다른 계정으로 로그인하면 된다.
@@ -180,6 +203,7 @@ src/main/java/com/tripsync/
 ├── data/                     앱 쪽 저장소 — 서버에 요청만 한다
 │   ├── GroupRepository … FriendRepository   서버 요청 (Op) 으로 바꿔 보냄
 │   ├── SettingRepository.java               이 PC 의 앱 설정 (서버 주소, 테마, 로그인 토큰)
+│   ├── RouteService.java                    실제 이동 경로 (OSRM, 도보 / 차량 고르기, 캐시)
 │   └── WeatherService.java                  날씨 예보 (Open-Meteo, 30분 캐시)
 ├── client/                   서버 연결
 │   ├── ServerConnection.java  요청/응답 짝짓기, 서버 알림 받기, 끊기면 다시 접속
@@ -201,7 +225,7 @@ src/main/java/com/tripsync/
 │   ├── CalendarExport.java    캘린더 파일 .ics (biweekly)
 │   └── CffCharset.java        PDF 에 넣는 글꼴의 CID 번호 맞추기 (괄호 · 물결표 빈칸 방지)
 ├── ui/                       재사용 컴포넌트 (사이드바, 아이콘, 테마, 아바타, 토스트 …)
-│   ├── map/                   실제 지도: TileMapView(그리기 · 조작), TileCache(타일 캐시), MapMarker
+│   ├── map/                   실제 지도: TileMapView(그리기 · 조작), TileCache(타일 캐시), MapMarker, RouteLine(이동 구간)
 │   ├── MapPanel.java          여행 상세의 지도 (일정 핀 · 동선 · 후보)
 │   ├── PlacePicker.java       '지도에서 찾기' 창
 │   └── WeatherChip.java       날짜 옆 날씨 표시 (Ikonli 아이콘)
@@ -218,6 +242,7 @@ src/test/java/com/tripsync/   단위 테스트 (JUnit 6, mvn test)
 ├── server/PlaceSearchTest    장소 검색 응답 해석
 ├── server/LoginGuardTest     로그인 5번 실패 차단
 ├── data/WeatherServiceTest   날씨 응답 해석 · 예보 범위 · 날씨 코드
+├── data/RouteServiceTest     경로 응답 해석 · 구간마다 도보 / 차량 고르기 · 시간 · 거리 표시
 ├── export/ExportTest         PDF · .ics 를 만든 뒤 다시 읽어 내용 확인
 └── util/CoreLogicTest        비밀번호 해시 · 초대 코드 · 좌표
 ```
@@ -274,6 +299,12 @@ src/test/java/com/tripsync/   단위 테스트 (JUnit 6, mvn test)
 - 여행 상세 오른쪽에 **실제 지도**가 나온다. 선택한 날의 일정이 번호 핀과 동선(점선)으로,
   위시리스트 후보는 작은 원으로 표시된다. 분류 필터를 누르면 지도도 함께 걸러진다.
 - 드래그로 이동, 휠 · 더블클릭으로 확대, ＋ / － / ⊙(모든 장소 보기) 버튼.
+- **실제 이동 경로** (OSRM): 동선이 직선이 아니라 실제 길을 따라 그려지고, 구간마다 `도보 12분 · 0.9km` 이름표,
+  `이동 경로 보기` 옆에 그날 총 거리 · 시간이 나온다 (마우스를 올리면 구간별 목록).
+  - 걸어서 20분 이하면 **도보**(점선), 더 멀면 **차량**(실선). 공항처럼 걸어서 갈 수 없는 구간은 자동으로 차량.
+  - 요청 수를 줄이려고 하루 전체를 차량으로 한 번 묻고, 2.5km 이하 구간이 이어진 묶음만 도보로 다시 묻는다.
+  - 인터넷이 안 되면 예전처럼 장소 사이를 점선 직선으로 잇고 '직선으로 표시' 라고 알린다.
+  - 대중교통 · 교통 체증은 공개 경로 서버에 없어서 반영하지 않는다.
   타임라인에서 일정을 누르면 지도의 핀이 강조되고, 지도의 핀을 누르면 타임라인에서 강조된다.
 - **위치 정하기**: 일정 편집의 `지도에서 찾기` (위시리스트는 `위치` 버튼) → 장소 이름으로 검색해
   지도에서 확인하고 고른다. 검색으로 안 나오는 곳은 지도를 눌러 직접 고를 수 있다.
@@ -342,7 +373,8 @@ src/test/java/com/tripsync/   단위 테스트 (JUnit 6, mvn test)
 5. 이서준: 같은 여행을 열어 일정을 추가 → 김민지 화면에 바로 나타나고 '이서준 님이 추가' 가 보인다.
 6. 이서준: 일정 편집에서 `지도에서 찾기` 로 `海遊館` 을 골라 저장 → 두 사람 지도에 새 핀이 생긴다.
 7. 친구가 아닌 사람은 초대 코드로 참여할 수 있다 (모임 상세의 `복사` → 상대가 `코드로 참여`).
-8. 여행 상세의 날짜 옆에 그날 날씨가 보인다 (오늘부터 16일 안의 날짜). 오른쪽 위 `내보내기` →
+8. 지도의 동선이 실제 길을 따라 그려지고 `도보 9분 · 680m` 같은 이동 시간이 붙는다 (공항 구간은 차량).
+9. 여행 상세의 날짜 옆에 그날 날씨가 보인다 (오늘부터 16일 안의 날짜). 오른쪽 위 `내보내기` →
    `PDF 일정표로 저장` 으로 일정표 PDF, `캘린더 파일(.ics)로 저장` 으로 구글 캘린더 · 휴대폰 달력에 넣을 파일.
 
 ---
@@ -362,6 +394,7 @@ src/test/java/com/tripsync/   단위 테스트 (JUnit 6, mvn test)
 | 9 | 실제 지도 (OpenStreetMap), 장소 검색, 일정 · 후보 위치 | ✅ |
 | 10 | 전체 기능 점검 · 시연 대비 (창 크기, 자동 재연결, 알림, 오프라인 지도) | ✅ |
 | 11 | 외부 라이브러리 · API (날씨, PDF · 캘린더 내보내기, 아이콘, JSON, 단위 테스트) | ✅ |
+| 12 | 실제 이동 경로 (OSRM), 자동 테스트 (GitHub Actions), 배포판 exe (jlink · jpackage) | ✅ |
 
 ### 6단계: 버그 수정 · 다크 모드
 - 일정을 저장 · 취소하고 돌아오면 보던 날짜 · 분류 필터 · 일/주/월 보기가 그대로 유지된다.
@@ -422,6 +455,17 @@ src/test/java/com/tripsync/   단위 테스트 (JUnit 6, mvn test)
 - OpenPDF 3.x 는 Java 21 이상이 필요해서, Java 17 에서 도는 2.0.5 를 쓴다.
 - 단위 테스트 28개 (JUnit 6): 화면 없이 빠르게 도는 핵심 로직 테스트. 네트워크는 쓰지 않는다.
 
+### 12단계: 실제 경로 · 자동 테스트 · 배포판
+- 실제 이동 경로 (OSRM): 위 '지도' 참고. 경로 서버 정책(초당 1회 이하)을 지키려고 요청을 한 줄로 세워
+  1.1초 간격으로 보내고, 같은 장소 목록은 기억해 둔 결과를 쓴다. 다른 날로 넘어가면 기다리던 예전 요청은 건너뛴다.
+- 문제 해결: 공항 → 시내처럼 걸어서 갈 수 없는 구간이 하루에 하나라도 섞이면 도보 경로 요청 전체가
+  'NoRoute' 로 실패했다. 차량 경로를 먼저 구한 뒤 걸을 만한 구간 묶음만 도보로 다시 묻도록 바꿨다.
+- 자동 테스트 (GitHub Actions): main 에 올릴 때마다 우분투 + Java 17 에서 `mvn test` 를 돌린다. 실패하면
+  테스트 보고서를 내려받을 수 있다. 단위 테스트는 34개 (경로 6개 추가).
+- 배포판: `packaging/build-app.ps1` → 자바가 없는 PC 에서 실행되는 `TripSync.exe` 와 서버용 `TripSync-Server.exe`.
+  jdeps 로 찾은 모듈에 jdeps 가 못 찾는 것(암호화 연결용 `jdk.crypto.ec`, 한국어 날짜용 `jdk.localedata`)을 더했고,
+  서버가 인증서를 만들 때 쓰는 keytool 이 런타임에 남도록 했다. 이 런타임으로 전체 화면 점검(144개)을 다시 돌려 확인했다.
+
 ---
 
 ## 범위에서 제외한 기능
@@ -431,6 +475,7 @@ src/test/java/com/tripsync/   단위 테스트 (JUnit 6, mvn test)
 - 웹 서비스 및 모바일 앱
 - 여러 사람이 같은 일정을 동시에 고치는 충돌 해결 (나중에 저장한 내용이 남는다)
 - 1:1 메시지 (친구 · 모임 초대 · 일정 변경 알림은 있음)
-- AI 공강 추천, TSP 자동 경로 최적화
+- AI 공강 추천, TSP 자동 경로 최적화 (실제 길 · 이동 시간은 있지만, 방문 순서를 바꿔 주지는 않는다)
+- 대중교통 경로 · 실시간 교통 상황
 - 여행 종료 후 사진 다이어리
 - 투표, 드래그 앤 드롭 일정 편집

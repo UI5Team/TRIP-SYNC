@@ -21,7 +21,10 @@ import javafx.scene.control.Label;
 import javafx.scene.image.Image;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.StackPane;
+import javafx.scene.control.Tooltip;
 import javafx.scene.paint.Color;
+import javafx.scene.shape.StrokeLineCap;
+import javafx.scene.shape.StrokeLineJoin;
 import javafx.scene.text.Font;
 import javafx.scene.text.FontWeight;
 import javafx.scene.text.Text;
@@ -37,6 +40,8 @@ import javafx.util.Duration;
 public class TileMapView extends StackPane {
 
     public static final int MIN_ZOOM = 3;
+    /** 지도 데이터가 틀렸을 때 고치는 방법 안내 (OpenStreetMap). */
+    public static final String FIX_THE_MAP = "https://www.openstreetmap.org/fixthemap";
     public static final int MAX_ZOOM = 18;
     private static final int FIT_MAX_ZOOM = 16;
     private static final int TILE = 256;
@@ -44,17 +49,18 @@ public class TileMapView extends StackPane {
     private static final double FIT_PADDING = 70;
 
     private record Palette(Color land, Color placeholder, Color route, Color labelBg, Color labelInk,
-                           Color labelSub, Color shadow, Color ring, Color darkOverlay) {
+                           Color labelSub, Color shadow, Color ring, Color darkOverlay, Color routeCasing) {
     }
 
     private static final Palette LIGHT = new Palette(
             Color.web("#EDF2F7"), Color.web("#E3E9F1"), Color.web("#2F6FED"), Color.web("#FFFFFF"),
-            Color.web("#1B2538"), Color.web("#7C8894"), Color.rgb(20, 40, 80, 0.20), Color.WHITE, null);
+            Color.web("#1B2538"), Color.web("#7C8894"), Color.rgb(20, 40, 80, 0.20), Color.WHITE, null,
+            Color.rgb(255, 255, 255, 0.92));
 
     private static final Palette DARK = new Palette(
             Color.web("#121923"), Color.web("#18212D"), Color.web("#7EA6F6"), Color.web("#232D3B"),
             Color.web("#E7ECF3"), Color.web("#8F9BAD"), Color.rgb(0, 0, 0, 0.45), Color.web("#E7ECF3"),
-            Color.rgb(10, 14, 22, 0.40));
+            Color.rgb(10, 14, 22, 0.40), Color.rgb(14, 19, 27, 0.92));
 
     private final Canvas canvas = new Canvas();
     private final Pane canvasHolder = new Pane(canvas);
@@ -68,6 +74,7 @@ public class TileMapView extends StackPane {
 
     private List<MapMarker> markers = List.of();
     private List<GeoPoint> route = List.of();
+    private List<RouteLine> roadRoute = List.of();
     private boolean routeVisible = true;
     private Long selectedId;
     private boolean fitPending;
@@ -103,7 +110,11 @@ public class TileMapView extends StackPane {
 
         attribution.setText(TileCache.get().attribution());
         attribution.getStyleClass().add("map-attribution");
-        attribution.setMouseTransparent(true);
+        // 지도 데이터 출처. 누르면 OpenStreetMap 의 '지도 고치기' 안내가 열린다 (OSM · 경로 서버 이용 정책).
+        attribution.setCursor(Cursor.HAND);
+        attribution.setTooltip(new Tooltip("지도나 길 정보가 틀렸다면 OpenStreetMap 에서 고칠 수 있습니다.\n"
+                + "누르면 브라우저로 " + FIX_THE_MAP + " 를 엽니다."));
+        attribution.setOnMouseClicked(e -> openInBrowser(FIX_THE_MAP));
         StackPane.setAlignment(attribution, Pos.BOTTOM_LEFT);
         StackPane.setMargin(attribution, new Insets(0, 0, 6, 8));
 
@@ -137,10 +148,25 @@ public class TileMapView extends StackPane {
         return markers;
     }
 
-    /** 순서대로 이어 그릴 경로 (일정 동선). */
+    /** 순서대로 이어 그릴 경로 (일정 동선). 실제 길(setRoadRoute)이 없을 때 장소 사이를 점선 직선으로 잇는다. */
     public void setRoute(List<GeoPoint> points) {
         route = points == null ? List.of() : List.copyOf(points);
         draw();
+    }
+
+    /** 실제 길을 따라가는 이동 구간들. 비어 있으면 setRoute 의 직선으로 그린다. */
+    public void setRoadRoute(List<RouteLine> lines) {
+        roadRoute = lines == null ? List.of() : List.copyOf(lines);
+        draw();
+    }
+
+    public List<RouteLine> roadRoute() {
+        return roadRoute;
+    }
+
+    /** 지도 출처 뒤에 덧붙일 글자 (예: 경로 서버 출처). null 이면 지도 출처만. */
+    public void setAttributionExtra(String extra) {
+        attribution.setText(TileCache.get().attribution() + (extra == null ? "" : "  ·  " + extra));
     }
 
     public void setRouteVisible(boolean visible) {
@@ -386,7 +412,9 @@ public class TileMapView extends StackPane {
             g.fillRect(0, 0, w, h);
         }
 
-        if (routeVisible && route.size() > 1) {
+        if (routeVisible && !roadRoute.isEmpty()) {
+            drawRoadRoute(g, c, ox, oy);
+        } else if (routeVisible && route.size() > 1) {
             drawRoute(g, c, ox, oy);
         }
         for (MapMarker marker : markers) {
@@ -417,6 +445,12 @@ public class TileMapView extends StackPane {
             double x = lngToX(marker.point().lng(), zoom) - ox;
             double y = latToY(marker.point().lat(), zoom) - oy;
             drawLabel(g, c, marker, x, y, w, labels, isSelected(marker));
+        }
+        // 구간 이름표 (도보 12분 · 0.9km): 장소 이름표와 겹치면 생략한다.
+        if (routeVisible) {
+            for (RouteLine line : roadRoute) {
+                drawLegLabel(g, c, line, ox, oy, w, h, labels);
+            }
         }
 
         // 지금 보이는 곳에 빈 타일이 있을 때만 알린다. 잠깐 끊겼다가 돌아와도 화면이 다 채워져
@@ -492,6 +526,135 @@ public class TileMapView extends StackPane {
         }
         g.stroke();
         g.setLineDashes((double[]) null);
+    }
+
+    /** 실제 길: 지도 위에서 잘 보이게 바탕 테두리를 먼저 그리고, 걷는 구간은 점선 · 차 구간은 실선. */
+    private void drawRoadRoute(GraphicsContext g, Palette c, double ox, double oy) {
+        g.setLineCap(StrokeLineCap.ROUND);
+        g.setLineJoin(StrokeLineJoin.ROUND);
+        g.setStroke(c.routeCasing());
+        g.setLineWidth(7.5);
+        for (RouteLine line : roadRoute) {
+            strokePath(g, line.path(), ox, oy);
+        }
+        g.setStroke(c.route());
+        g.setLineWidth(4);
+        for (RouteLine line : roadRoute) {
+            if (line.walking()) {
+                g.setLineDashes(0.1, 8);   // 둥근 끝 + 아주 짧은 선 = 점
+            } else {
+                g.setLineDashes((double[]) null);
+            }
+            strokePath(g, line.path(), ox, oy);
+        }
+        g.setLineDashes((double[]) null);
+        g.setLineCap(StrokeLineCap.SQUARE);
+        g.setLineJoin(StrokeLineJoin.MITER);
+    }
+
+    private void strokePath(GraphicsContext g, List<GeoPoint> path, double ox, double oy) {
+        g.beginPath();
+        double lastX = Double.NaN;
+        double lastY = Double.NaN;
+        for (int i = 0; i < path.size(); i++) {
+            GeoPoint p = path.get(i);
+            double x = lngToX(p.lng(), zoom) - ox;
+            double y = latToY(p.lat(), zoom) - oy;
+            if (i == 0) {
+                g.moveTo(x, y);
+            } else if (i == path.size() - 1 || Math.abs(x - lastX) + Math.abs(y - lastY) >= 1.5) {
+                g.lineTo(x, y);   // 화면에서 1.5px 도 안 움직이는 점은 건너뛴다
+            } else {
+                continue;
+            }
+            lastX = x;
+            lastY = y;
+        }
+        g.stroke();
+    }
+
+    /** 구간의 화면상 가운데(길이의 절반 지점)에 "도보 12분 · 0.9km" 이름표. */
+    private void drawLegLabel(GraphicsContext g, Palette c, RouteLine line, double ox, double oy, double w, double h,
+                              List<Rectangle2D> labels) {
+        List<GeoPoint> path = line.path();
+        if (path.size() < 2) {
+            return;
+        }
+        double[] xs = new double[path.size()];
+        double[] ys = new double[path.size()];
+        double length = 0;
+        for (int i = 0; i < path.size(); i++) {
+            xs[i] = lngToX(path.get(i).lng(), zoom) - ox;
+            ys[i] = latToY(path.get(i).lat(), zoom) - oy;
+            if (i > 0) {
+                length += Math.hypot(xs[i] - xs[i - 1], ys[i] - ys[i - 1]);
+            }
+        }
+        if (length < 60) {
+            return;   // 화면에서 너무 짧은 구간은 이름표를 달 자리가 없다
+        }
+        double half = length / 2;
+        double midX = xs[0];
+        double midY = ys[0];
+        for (int i = 1; i < path.size(); i++) {
+            double piece = Math.hypot(xs[i] - xs[i - 1], ys[i] - ys[i - 1]);
+            if (piece >= half && piece > 0) {
+                double t = half / piece;
+                midX = xs[i - 1] + (xs[i] - xs[i - 1]) * t;
+                midY = ys[i - 1] + (ys[i] - ys[i - 1]) * t;
+                break;
+            }
+            half -= piece;
+        }
+        if (midX < 0 || midY < 0 || midX > w || midY > h) {
+            return;
+        }
+
+        Font modeFont = Font.font("Malgun Gothic", FontWeight.BOLD, 11);
+        Font detailFont = Font.font("Malgun Gothic", 11);
+        double modeW = textWidth(line.mode(), modeFont);
+        double detailW = textWidth(line.detail(), detailFont);
+        double boxW = modeW + 5 + detailW + 16;
+        double boxH = 22;
+        double boxX = midX - boxW / 2;
+        double boxY = midY - boxH / 2;
+        Rectangle2D area = new Rectangle2D(boxX - 2, boxY - 2, boxW + 4, boxH + 4);
+        if (labels.stream().anyMatch(area::intersects)) {
+            return;
+        }
+        labels.add(area);
+
+        g.setFill(c.shadow());
+        g.fillRoundRect(boxX + 1, boxY + 2, boxW, boxH, boxH, boxH);
+        g.setFill(c.labelBg());
+        g.fillRoundRect(boxX, boxY, boxW, boxH, boxH, boxH);
+        g.setStroke(c.route());
+        g.setLineWidth(1.2);
+        g.strokeRoundRect(boxX, boxY, boxW, boxH, boxH, boxH);
+
+        g.setTextAlign(TextAlignment.LEFT);
+        g.setTextBaseline(VPos.CENTER);
+        g.setFont(modeFont);
+        g.setFill(c.route());
+        g.fillText(line.mode(), boxX + 8, boxY + boxH / 2);
+        g.setFont(detailFont);
+        g.setFill(c.labelInk());
+        g.fillText(line.detail(), boxX + 8 + modeW + 5, boxY + boxH / 2);
+    }
+
+    private static void openInBrowser(String url) {
+        Thread opener = new Thread(() -> {
+            try {
+                if (java.awt.Desktop.isDesktopSupported()
+                        && java.awt.Desktop.getDesktop().isSupported(java.awt.Desktop.Action.BROWSE)) {
+                    java.awt.Desktop.getDesktop().browse(java.net.URI.create(url));
+                }
+            } catch (java.io.IOException | RuntimeException e) {
+                // 브라우저를 열 수 없으면 그대로 둔다 (툴팁에 주소가 있다)
+            }
+        }, "tripsync-open-browser");
+        opener.setDaemon(true);
+        opener.start();
     }
 
     private void drawWish(GraphicsContext g, Palette c, MapMarker marker, double ox, double oy) {

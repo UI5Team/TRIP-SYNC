@@ -1292,6 +1292,15 @@
     -fx-text-fill: -ts-ink-soft;
 }
 
+.map-toggle-summary {
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -ts-primary-text;
+    -fx-background-color: -ts-primary-soft;
+    -fx-background-radius: 10;
+    -fx-padding: 2 8 2 8;
+}
+
 .map-toggle-track {
     -fx-background-color: #CFD8E6;
     -fx-background-radius: 14;
