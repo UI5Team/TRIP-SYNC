@@ -2410,3 +2410,73 @@
     -fx-font-weight: normal;
     -fx-text-fill: -ts-ink-muted;
 }
+
+/* ---- 동선 재생 (지도) ---- */
+.map-play {
+    -fx-background-color: -ts-primary;
+    -fx-background-radius: 18;
+    -fx-padding: 8 16 8 14;
+    -fx-text-fill: white;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-cursor: hand;
+    -fx-effect: dropshadow(gaussian, rgba(20, 40, 80, 0.25), 12, 0, 0, 3);
+}
+
+.map-play:hover {
+    -fx-background-color: -ts-primary-hover;
+}
+
+.map-playback-caption {
+    -fx-background-color: -ts-surface;
+    -fx-background-radius: 14;
+    -fx-padding: 10 20 10 20;
+    -fx-effect: dropshadow(gaussian, rgba(20, 40, 80, 0.22), 16, 0, 0, 4);
+    -fx-border-color: #F07A1C;
+    -fx-border-width: 0 0 0 4;
+    -fx-border-radius: 14;
+}
+
+.map-playback-title {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -ts-ink;
+}
+
+.map-playback-subtitle {
+    -fx-font-size: 12px;
+    -fx-text-fill: -ts-ink-soft;
+}
+
+/* ---- 룰렛 ---- */
+.roulette-pointer {
+    -fx-fill: -ts-ink;
+    -fx-stroke: -ts-surface;
+    -fx-stroke-width: 3;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.3), 6, 0, 0, 2);
+}
+
+.roulette-spin {
+    -fx-background-color: -ts-surface, -ts-primary;
+    -fx-background-insets: 0, 5;
+    -fx-background-radius: 42, 37;
+    -fx-text-fill: white;
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-cursor: hand;
+    -fx-effect: dropshadow(gaussian, rgba(20, 40, 80, 0.35), 10, 0, 0, 3);
+}
+
+.roulette-spin:hover {
+    -fx-background-color: -ts-surface, -ts-primary-hover;
+}
+
+.roulette-spin:disabled {
+    -fx-opacity: 0.85;
+}
+
+.roulette-result {
+    -fx-font-size: 22px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -ts-ink;
+}

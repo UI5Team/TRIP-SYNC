@@ -19,6 +19,7 @@ import com.tripsync.ui.Dialogs;
 import com.tripsync.ui.EmptyState;
 import com.tripsync.ui.Icons;
 import com.tripsync.ui.PlacePicker;
+import com.tripsync.ui.Roulette;
 import com.tripsync.ui.Toast;
 
 import javafx.collections.FXCollections;
@@ -52,6 +53,7 @@ public class WishlistController implements RoutedController {
     @FXML private Label addErrorLabel;
     @FXML private HBox tabBar;
     @FXML private Button sampleButton;
+    @FXML private Button rouletteButton;
     @FXML private FlowPane wishGrid;
 
     private Long tripId;
@@ -80,6 +82,14 @@ public class WishlistController implements RoutedController {
         noteField.setOnAction(e -> handleAdd());
         placeNameField.textProperty().addListener((obs, old, now) -> hideAddError());
 
+        rouletteButton.setTooltip(new Tooltip("후보 중 하나를 룰렛으로 골라 일정에 넣습니다"));
+        rouletteButton.setOnAction(e -> {
+            if (tripId == null) {
+                return;
+            }
+            Roulette.show(wishGrid.getScene().getWindow(), items).ifPresent(item -> Router.navigate(
+                    Route.SCHEDULE_EDIT, new ScheduleEditController.Request(tripId, null, null, item)));
+        });
         sampleButton.setOnAction(e -> {
             if (tripId == null) {
                 return;
@@ -104,6 +114,7 @@ public class WishlistController implements RoutedController {
         addButton.setDisable(!ready);
         locationButton.setDisable(!ready);
         sampleButton.setDisable(!ready);
+        rouletteButton.setDisable(!ready);
         placeNameField.setDisable(!ready);
         noteField.setDisable(!ready);
         categoryComboBox.setDisable(!ready);

@@ -88,6 +88,11 @@
                     </HBox.margin>
                 </HBox>
                 <Region HBox.hgrow="ALWAYS" />
+                <Button fx:id="rouletteButton" styleClass="button-ghost" text="룰렛">
+                    <HBox.margin>
+                        <Insets right="8" />
+                    </HBox.margin>
+                </Button>
                 <Button fx:id="manageWishlistButton" styleClass="button-secondary" text="＋ 장소 추가" />
             </HBox>
 

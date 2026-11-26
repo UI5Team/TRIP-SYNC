@@ -52,6 +52,7 @@
                 <Label styleClass="section-title" text="후보 장소" />
                 <HBox fx:id="tabBar" spacing="6" />
                 <Region HBox.hgrow="ALWAYS" />
+                <Button fx:id="rouletteButton" styleClass="button-secondary" text="룰렛 돌리기" />
                 <Button fx:id="sampleButton" styleClass="button-ghost" text="샘플 채우기" />
             </HBox>
 

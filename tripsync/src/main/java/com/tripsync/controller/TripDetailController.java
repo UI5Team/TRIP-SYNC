@@ -6,6 +6,7 @@ import java.io.OutputStream;
 import java.nio.file.Files;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
@@ -15,6 +16,7 @@ import java.util.concurrent.CompletableFuture;
 
 import com.tripsync.data.DataAccessException;
 import com.tripsync.data.GroupRepository;
+import com.tripsync.data.RouteService;
 import com.tripsync.data.SampleData;
 import com.tripsync.data.ScheduleRepository;
 import com.tripsync.data.TripRepository;
@@ -22,6 +24,7 @@ import com.tripsync.data.WeatherService;
 import com.tripsync.data.WishlistRepository;
 import com.tripsync.export.CalendarExport;
 import com.tripsync.export.ItineraryPdf;
+import com.tripsync.export.PngImages;
 import com.tripsync.model.Category;
 import com.tripsync.model.GeoPoint;
 import com.tripsync.model.ScheduleItem;
@@ -35,9 +38,11 @@ import com.tripsync.ui.Dialogs;
 import com.tripsync.ui.EmptyState;
 import com.tripsync.ui.Icons;
 import com.tripsync.ui.MapPanel;
+import com.tripsync.ui.Roulette;
 import com.tripsync.ui.MonthCalendar;
 import com.tripsync.ui.TimelineRow;
 import com.tripsync.ui.Toast;
+import com.tripsync.ui.TripCard;
 import com.tripsync.ui.WeatherChip;
 import com.tripsync.util.Dates;
 
@@ -51,6 +56,10 @@ import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.OverrunStyle;
 import javafx.scene.control.SplitPane;
+import javafx.scene.image.WritableImage;
+import javafx.scene.image.WritablePixelFormat;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.ClipboardContent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
@@ -76,6 +85,7 @@ public class TripDetailController implements RoutedController {
     @FXML private HBox wishTabBar;
     @FXML private HBox wishStrip;
     @FXML private Button manageWishlistButton;
+    @FXML private Button rouletteButton;
     @FXML private HBox weatherHolder;
     @FXML private MenuButton exportMenu;
     @FXML private SplitPane mainSplit;
@@ -107,6 +117,14 @@ public class TripDetailController implements RoutedController {
 
         addScheduleButton.setOnAction(e -> openEditor(null, null));
         manageWishlistButton.setOnAction(e -> openWishlist());
+        rouletteButton.setTooltip(new javafx.scene.control.Tooltip("후보 중 하나를 룰렛으로 골라 이 날짜 일정에 넣습니다"));
+        rouletteButton.setOnAction(e -> {
+            if (trip == null) {
+                return;
+            }
+            Roulette.show(rouletteButton.getScene().getWindow(), wishes).ifPresent(item -> Router.navigate(
+                    Route.SCHEDULE_EDIT, new ScheduleEditController.Request(trip.id(), selectedDate, null, item)));
+        });
 
         buildViewModeBar();
         buildFilterBar();
@@ -130,7 +148,92 @@ public class TripDetailController implements RoutedController {
                 CalendarExport.write(trip, ScheduleRepository.findAllByTrip(trip.id()), ZoneId.systemDefault(), out);
             }
         }));
-        exportMenu.getItems().setAll(pdf, ics);
+        MenuItem card = new MenuItem("여행 카드 이미지로 저장 — 인스타 · 카톡 공유");
+        card.setOnAction(e -> exportCard());
+        exportMenu.getItems().setAll(pdf, ics, card);
+    }
+
+    /**
+     * 지금 보고 있는 날의 여행 카드(1080×1920 PNG)를 만든다. 저장할 곳을 고르면 지도 타일을 기다려 카드를 찍고,
+     * 파일로 저장하면서 클립보드에도 넣는다 (카톡 · 인스타에 바로 붙여넣기).
+     */
+    private void exportCard() {
+        if (trip == null) {
+            return;
+        }
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle("여행 카드 이미지 저장");
+        chooser.setInitialFileName(trip.title().replaceAll("[\\\\/:*?\"<>|]", "_") + " 여행카드.png");
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("PNG 이미지", "*.png"));
+        File file = chooser.showSaveDialog(exportMenu.getScene().getWindow());
+        if (file == null) {
+            return;
+        }
+        exportMenu.setDisable(true);
+        Toast.notice("여행 카드를 만드는 중입니다… 지도를 불러오는 데 몇 초 걸립니다.");
+        TripCard.render(cardData(), map.copyForCard(2.0), image -> saveCard(image, file));
+    }
+
+    private void saveCard(WritableImage image, File file) {
+        int width = (int) image.getWidth();
+        int height = (int) image.getHeight();
+        int[] argb = new int[width * height];
+        image.getPixelReader().getPixels(0, 0, width, height, WritablePixelFormat.getIntArgbInstance(), argb, 0, width);
+        ClipboardContent content = new ClipboardContent();
+        content.putImage(image);
+        boolean copied = Clipboard.getSystemClipboard().setContent(content);
+        CompletableFuture.runAsync(() -> {
+            try {
+                PngImages.write(argb, width, height, file);
+            } catch (IOException e) {
+                throw new DataAccessException("여행 카드를 저장하지 못했습니다: " + e.getMessage(), e);
+            }
+        }).whenComplete((done, error) -> Platform.runLater(() -> {
+            exportMenu.setDisable(false);
+            if (error != null) {
+                Throwable cause = error.getCause() != null ? error.getCause() : error;
+                Toast.warn(cause.getMessage());
+                return;
+            }
+            Toast.success("여행 카드를 저장했습니다: " + file.getName()
+                    + (copied ? " — 클립보드에도 복사했으니 카톡 · 인스타에 바로 붙여넣을 수 있습니다." : ""));
+            openFile(file);
+        }));
+    }
+
+    /** 카드에 넣을 내용: 지도와 같은 일정(분류 필터 반영)과 번호, 구간 이동 시간, 날씨, 하루 합계. */
+    public TripCard.Data cardData() {
+        List<ScheduleItem> items = visibleSchedules();
+        RouteService.DayRoute route = map.dayRoute().orElse(null);
+        long locatedCount = items.stream().filter(ScheduleItem::hasLocation).count();
+        List<TripCard.Stop> stops = new ArrayList<>();
+        int located = 0;
+        for (int i = 0; i < items.size(); i++) {
+            ScheduleItem item = items.get(i);
+            int number = 0;
+            String move = null;
+            if (item.hasLocation()) {
+                number = i + 1;   // 지도 핀 번호와 같다
+                if (route != null && located < locatedCount - 1 && located < route.legs().size()) {
+                    RouteService.Leg leg = route.legs().get(located);
+                    move = leg.mode().label() + " " + leg.detail();
+                }
+                located++;
+            }
+            stops.add(new TripCard.Stop(number, item.hasTime() ? Dates.time(item.time()) : null, item.placeName(),
+                    item.category(), move));
+        }
+        long day = ChronoUnit.DAYS.between(trip.startDate(), selectedDate) + 1;
+        return new TripCard.Data(trip.title(),
+                Dates.period(trip.startDate(), trip.endDate()) + "  ·  " + Dates.duration(trip.startDate(), trip.endDate()),
+                groupName(), day + "일차  ·  " + Dates.full(selectedDate),
+                weather.hasForecast() ? weather.summary() : null, stops,
+                route == null ? null : route.summary());
+    }
+
+    /** 테스트 · 시연 도구용: 화면의 지도 패널. */
+    public MapPanel mapPanel() {
+        return map;
     }
 
     /** 저장할 곳을 고르면 뒤에서 파일을 만들고, 다 되면 알려 주고 바로 연다. */

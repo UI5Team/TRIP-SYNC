@@ -68,6 +68,11 @@ public class WeatherChip extends HBox {
         show(WeatherIcons.CLOUD, "날씨 없음", message + "\n" + WeatherService.ATTRIBUTION, true);
     }
 
+    /** 실제 예보를 보여 주는 중인지 (예보 전 · 지난 날 · 오류 · 숨김이면 false). */
+    public boolean hasForecast() {
+        return isVisible() && !getStyleClass().contains("weather-chip-muted");
+    }
+
     public String summary() {
         return text.getText();
     }

@@ -19,6 +19,8 @@ public final class Router {
 
     private static Entry current;
 
+    private static Object currentController;
+
     private static Runnable navigationListener;
 
     private Router() {
@@ -38,6 +40,11 @@ public final class Router {
 
     public static Route currentRoute() {
         return current == null ? null : current.route();
+    }
+
+    /** 지금 화면의 컨트롤러 (화면 점검 도구가 쓴다). 아직 화면이 없으면 null. */
+    public static Object currentController() {
+        return currentController;
     }
 
     public static void navigate(Route route) {
@@ -102,6 +109,7 @@ public final class Router {
 
             shell.setCenter(view);
             current = entry;
+            currentController = controller;
             appBar.update(entry.route.title(), entry.route.isBackEnabled());
 
             if (navigationListener != null) {

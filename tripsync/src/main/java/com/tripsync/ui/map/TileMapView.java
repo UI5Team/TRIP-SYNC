@@ -49,18 +49,19 @@ public class TileMapView extends StackPane {
     private static final double FIT_PADDING = 70;
 
     private record Palette(Color land, Color placeholder, Color route, Color labelBg, Color labelInk,
-                           Color labelSub, Color shadow, Color ring, Color darkOverlay, Color routeCasing) {
+                           Color labelSub, Color shadow, Color ring, Color darkOverlay, Color routeCasing,
+                           Color trail) {
     }
 
     private static final Palette LIGHT = new Palette(
             Color.web("#EDF2F7"), Color.web("#E3E9F1"), Color.web("#2F6FED"), Color.web("#FFFFFF"),
             Color.web("#1B2538"), Color.web("#7C8894"), Color.rgb(20, 40, 80, 0.20), Color.WHITE, null,
-            Color.rgb(255, 255, 255, 0.92));
+            Color.rgb(255, 255, 255, 0.92), Color.web("#F07A1C"));
 
     private static final Palette DARK = new Palette(
             Color.web("#121923"), Color.web("#18212D"), Color.web("#7EA6F6"), Color.web("#232D3B"),
             Color.web("#E7ECF3"), Color.web("#8F9BAD"), Color.rgb(0, 0, 0, 0.45), Color.web("#E7ECF3"),
-            Color.rgb(10, 14, 22, 0.40), Color.rgb(14, 19, 27, 0.92));
+            Color.rgb(10, 14, 22, 0.40), Color.rgb(14, 19, 27, 0.92), Color.web("#F5A54A"));
 
     private final Canvas canvas = new Canvas();
     private final Pane canvasHolder = new Pane(canvas);
@@ -76,6 +77,25 @@ public class TileMapView extends StackPane {
     private List<GeoPoint> route = List.of();
     private List<RouteLine> roadRoute = List.of();
     private boolean routeVisible = true;
+    /** 동선 재생 중의 위치 (없으면 null). */
+    private Playback playback;
+    /** 핀 · 선 굵기 배율 (공유용 카드 이미지에서 크게 그린다). */
+    private double decorScale = 1;
+    private boolean labelsVisible = true;
+    /** 앱이 다크 모드여도 밝은 지도로 그린다 (공유용 카드). */
+    private boolean alwaysLight;
+    private boolean lastDrawMissingTiles;
+
+    /**
+     * 동선 재생 중의 위치.
+     *
+     * @param leg      지금 지나는 구간 번호 (0 부터)
+     * @param fraction 그 구간에서 지나온 비율 (0~1)
+     * @param dot      움직이는 점의 위치
+     * @param ahead    조금 앞의 위치 (화살표 방향). 없으면 null
+     */
+    public record Playback(int leg, double fraction, GeoPoint dot, GeoPoint ahead) {
+    }
     private Long selectedId;
     private boolean fitPending;
 
@@ -162,6 +182,85 @@ public class TileMapView extends StackPane {
 
     public List<RouteLine> roadRoute() {
         return roadRoute;
+    }
+
+    /** 구간마다의 점 목록: 실제 길이 있으면 그것, 없으면 장소 사이 직선. */
+    public List<List<GeoPoint>> legPaths() {
+        List<List<GeoPoint>> legs = new ArrayList<>();
+        if (!roadRoute.isEmpty()) {
+            roadRoute.forEach(line -> legs.add(line.path()));
+        } else {
+            for (int i = 0; i + 1 < route.size(); i++) {
+                legs.add(List.of(route.get(i), route.get(i + 1)));
+            }
+        }
+        return legs;
+    }
+
+    /** 동선 재생 위치를 그린다. null 이면 지운다. */
+    public void setPlayback(Playback state) {
+        playback = state;
+        draw();
+    }
+
+    /** 동선 재생의 한 장면: 위치 · 화면 가운데 · 확대 단계를 한 번에 바꾸고 한 번만 그린다. */
+    public void showPlayback(Playback state, GeoPoint center, int newZoom) {
+        playback = state;
+        zoom = clampZoom(newZoom);
+        centerLat = clamp(center.lat(), -MAX_LAT, MAX_LAT);
+        centerLng = center.lng();
+        fitPending = false;
+        draw();
+    }
+
+    /** 핀 · 선을 배율만큼 크게 그린다 (공유용 카드). */
+    public void setDecorationScale(double scale) {
+        decorScale = Math.max(0.5, scale);
+        draw();
+    }
+
+    /** 앱 테마와 상관없이 밝은 지도로 그릴지. */
+    public void setAlwaysLight(boolean light) {
+        alwaysLight = light;
+        draw();
+    }
+
+    /** 핀 옆 이름표와 구간 이름표를 보일지. */
+    public void setLabelsVisible(boolean visible) {
+        labelsVisible = visible;
+        draw();
+    }
+
+    /** 마지막으로 그릴 때 아직 받지 못한 지도 타일이 있었는지. */
+    public boolean hasMissingTiles() {
+        return lastDrawMissingTiles;
+    }
+
+    /** 점들이 모두 들어오는 가장 큰 확대 단계 (지금 지도 크기 기준, 가장자리 여백 padding px). */
+    public int zoomToFit(List<GeoPoint> points, double padding) {
+        double w = canvas.getWidth();
+        double h = canvas.getHeight();
+        if (points.isEmpty() || w <= 0 || h <= 0) {
+            return zoom;
+        }
+        double minLat = 90;
+        double maxLat = -90;
+        double minLng = 180;
+        double maxLng = -180;
+        for (GeoPoint p : points) {
+            minLat = Math.min(minLat, p.lat());
+            maxLat = Math.max(maxLat, p.lat());
+            minLng = Math.min(minLng, p.lng());
+            maxLng = Math.max(maxLng, p.lng());
+        }
+        for (int z = FIT_MAX_ZOOM; z >= MIN_ZOOM; z--) {
+            double spanX = lngToX(maxLng, z) - lngToX(minLng, z);
+            double spanY = latToY(minLat, z) - latToY(maxLat, z);
+            if (spanX <= w - 2 * padding && spanY <= h - 2 * padding) {
+                return z;
+            }
+        }
+        return MIN_ZOOM;
     }
 
     /** 지도 출처 뒤에 덧붙일 글자 (예: 경로 서버 출처). null 이면 지도 출처만. */
@@ -399,7 +498,7 @@ public class TileMapView extends StackPane {
         if (w <= 0 || h <= 0) {
             return;
         }
-        Palette c = Theme.isDark() ? DARK : LIGHT;
+        Palette c = Theme.isDark() && !alwaysLight ? DARK : LIGHT;
         GraphicsContext g = canvas.getGraphicsContext2D();
         g.setFill(c.land());
         g.fillRect(0, 0, w, h);
@@ -407,6 +506,7 @@ public class TileMapView extends StackPane {
         double ox = originX();
         double oy = originY();
         boolean tilesMissing = drawTiles(g, c, ox, oy, w, h);
+        lastDrawMissingTiles = tilesMissing;
         if (c.darkOverlay() != null) {
             g.setFill(c.darkOverlay());
             g.fillRect(0, 0, w, h);
@@ -416,6 +516,9 @@ public class TileMapView extends StackPane {
             drawRoadRoute(g, c, ox, oy);
         } else if (routeVisible && route.size() > 1) {
             drawRoute(g, c, ox, oy);
+        }
+        if (playback != null) {
+            drawTrail(g, c, ox, oy);
         }
         for (MapMarker marker : markers) {
             if (marker.kind() == MapMarker.Kind.WISH) {
@@ -444,10 +547,15 @@ public class TileMapView extends StackPane {
             MapMarker marker = pins.get(i);
             double x = lngToX(marker.point().lng(), zoom) - ox;
             double y = latToY(marker.point().lat(), zoom) - oy;
-            drawLabel(g, c, marker, x, y, w, labels, isSelected(marker));
+            if (labelsVisible) {
+                drawLabel(g, c, marker, x, y, w, labels, isSelected(marker));
+            }
+        }
+        if (playback != null) {
+            drawPlaybackDot(g, c, ox, oy);
         }
         // 구간 이름표 (도보 12분 · 0.9km): 장소 이름표와 겹치면 생략한다.
-        if (routeVisible) {
+        if (routeVisible && labelsVisible && playback == null) {
             for (RouteLine line : roadRoute) {
                 drawLegLabel(g, c, line, ox, oy, w, h, labels);
             }
@@ -533,15 +641,15 @@ public class TileMapView extends StackPane {
         g.setLineCap(StrokeLineCap.ROUND);
         g.setLineJoin(StrokeLineJoin.ROUND);
         g.setStroke(c.routeCasing());
-        g.setLineWidth(7.5);
+        g.setLineWidth(7.5 * decorScale);
         for (RouteLine line : roadRoute) {
             strokePath(g, line.path(), ox, oy);
         }
         g.setStroke(c.route());
-        g.setLineWidth(4);
+        g.setLineWidth(4 * decorScale);
         for (RouteLine line : roadRoute) {
             if (line.walking()) {
-                g.setLineDashes(0.1, 8);   // 둥근 끝 + 아주 짧은 선 = 점
+                g.setLineDashes(0.1, 8 * decorScale);   // 둥근 끝 + 아주 짧은 선 = 점
             } else {
                 g.setLineDashes((double[]) null);
             }
@@ -550,6 +658,62 @@ public class TileMapView extends StackPane {
         g.setLineDashes((double[]) null);
         g.setLineCap(StrokeLineCap.SQUARE);
         g.setLineJoin(StrokeLineJoin.MITER);
+    }
+
+    /** 동선 재생: 지나온 길을 주황색으로 덧칠한다. */
+    private void drawTrail(GraphicsContext g, Palette c, double ox, double oy) {
+        List<List<GeoPoint>> legs = legPaths();
+        if (legs.isEmpty()) {
+            return;
+        }
+        g.setLineCap(StrokeLineCap.ROUND);
+        g.setLineJoin(StrokeLineJoin.ROUND);
+        g.setStroke(c.trail());
+        g.setLineWidth(5.5 * decorScale);
+        for (int i = 0; i < legs.size() && i <= playback.leg(); i++) {
+            List<GeoPoint> path = i < playback.leg() ? legs.get(i) : new PathWalker(legs.get(i)).prefix(playback.fraction());
+            if (path.size() > 1) {
+                strokePath(g, path, ox, oy);
+            }
+        }
+        g.setLineCap(StrokeLineCap.SQUARE);
+        g.setLineJoin(StrokeLineJoin.MITER);
+    }
+
+    /** 동선 재생: 움직이는 점 (흰 원 + 진행 방향 화살표). */
+    private void drawPlaybackDot(GraphicsContext g, Palette c, double ox, double oy) {
+        GeoPoint dot = playback.dot();
+        double x = lngToX(dot.lng(), zoom) - ox;
+        double y = latToY(dot.lat(), zoom) - oy;
+        double angle = -Math.PI / 2;   // 기본: 위쪽
+        if (playback.ahead() != null) {
+            double ax = lngToX(playback.ahead().lng(), zoom) - ox;
+            double ay = latToY(playback.ahead().lat(), zoom) - oy;
+            if (Math.hypot(ax - x, ay - y) > 0.5) {
+                angle = Math.atan2(ay - y, ax - x);
+            }
+        }
+        double r = 13 * decorScale;
+        g.setFill(c.trail().deriveColor(0, 1, 1, 0.28));
+        g.fillOval(x - r - 8, y - r - 8, (r + 8) * 2, (r + 8) * 2);
+        g.setFill(c.shadow());
+        g.fillOval(x - r + 1, y - r + 3, r * 2, r * 2);
+        g.setFill(Color.WHITE);
+        g.fillOval(x - r, y - r, r * 2, r * 2);
+        g.setStroke(c.trail());
+        g.setLineWidth(3.5);
+        g.strokeOval(x - r, y - r, r * 2, r * 2);
+
+        double tip = r * 0.62;
+        double back = r * 0.42;
+        double wing = r * 0.48;
+        double cos = Math.cos(angle);
+        double sin = Math.sin(angle);
+        g.setFill(c.trail());
+        g.fillPolygon(
+                new double[] {x + cos * tip, x - cos * back - sin * wing, x - cos * back * 0.35, x - cos * back + sin * wing},
+                new double[] {y + sin * tip, y - sin * back + cos * wing, y - sin * back * 0.35, y - sin * back - cos * wing},
+                4);
     }
 
     private void strokePath(GraphicsContext g, List<GeoPoint> path, double ox, double oy) {
@@ -660,7 +824,7 @@ public class TileMapView extends StackPane {
     private void drawWish(GraphicsContext g, Palette c, MapMarker marker, double ox, double oy) {
         double x = lngToX(marker.point().lng(), zoom) - ox;
         double y = latToY(marker.point().lat(), zoom) - oy;
-        double r = 6.5;
+        double r = 6.5 * decorScale;
         g.setFill(c.shadow());
         g.fillOval(x - r, y - r + 2, r * 2, r * 2);
         g.setFill(c.labelBg());
@@ -674,7 +838,7 @@ public class TileMapView extends StackPane {
         double x = lngToX(marker.point().lng(), zoom) - ox;
         double y = latToY(marker.point().lat(), zoom) - oy;
         boolean selected = isSelected(marker);
-        double r = selected ? 17 : 14;
+        double r = (selected ? 17 : 14) * decorScale;
 
         if (selected) {
             g.setFill(marker.color().deriveColor(0, 1, 1, 0.25));
@@ -692,7 +856,7 @@ public class TileMapView extends StackPane {
         g.setTextAlign(TextAlignment.CENTER);
         g.setTextBaseline(VPos.CENTER);
         if (marker.number() > 0) {
-            g.setFont(Font.font("Malgun Gothic", FontWeight.BOLD, 13));
+            g.setFont(Font.font("Malgun Gothic", FontWeight.BOLD, 13 * decorScale));
             g.fillText(String.valueOf(marker.number()), x, y + 0.5);
         } else {
             g.fillOval(x - 4, y - 4, 8, 8);

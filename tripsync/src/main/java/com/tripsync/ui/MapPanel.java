@@ -3,6 +3,7 @@ package com.tripsync.ui;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
 
@@ -34,6 +35,8 @@ import javafx.scene.paint.Color;
  *
  * 동선은 먼저 장소 사이를 점선 직선으로 잇고, 실제 길(RouteService, OSRM)이 도착하면 길을 따라 다시 그린다.
  * 구간마다 '도보 12분 · 0.9km' 이름표가 붙고, 오른쪽 아래에 그날 총 이동 거리 · 시간이 나온다.
+ *
+ * '동선 재생' 을 누르면 그날 동선을 따라 점이 움직이며 장소를 차례로 방문한다 (RoutePlayer).
  */
 public class MapPanel extends StackPane {
 
@@ -43,6 +46,21 @@ public class MapPanel extends StackPane {
     private final Tooltip routeSummaryTip = new Tooltip();
     /** 지금 실제 길을 받아 두었거나 받는 중인 장소 목록. 같으면 다시 묻지 않는다. */
     private List<GeoPoint> routedStops = List.of();
+    /** routedStops 의 실제 길 (아직 없거나 실패하면 null). */
+    private RouteService.DayRoute dayRoute;
+    private List<MapMarker> lastMarkers = List.of();
+    private List<RouteLine> lastRoadLines = List.of();
+    /** 지도에 번호 핀으로 나온 일정 (위치가 있는 것, 번호 순서). */
+    private List<ScheduleItem> routeItems = List.of();
+
+    private final Label playButton = new Label("▶  동선 재생");
+    private final Label playTitle = new Label();
+    private final Label playSubtitle = new Label();
+    private final VBox playCaption = new VBox(2, playTitle, playSubtitle);
+    private final RoutePlayer player;
+    /** 실제 길을 받는 중인지 (재생을 누르면 길이 도착할 때까지 기다렸다가 시작한다). */
+    private boolean routeLoading;
+    private boolean playWhenReady;
 
     private List<ScheduleItem> schedules = List.of();
     private List<WishlistItem> wishes = List.of();
@@ -65,7 +83,102 @@ public class MapPanel extends StackPane {
             }
         });
 
-        getChildren().addAll(map, buildZoomControls(), buildRouteToggle(), missingLabel);
+        playButton.getStyleClass().add("map-play");
+        playButton.setTooltip(new Tooltip("그날 동선을 따라 장소를 차례로 방문하는 애니메이션"));
+        playButton.setOnMouseClicked(e -> togglePlayback());
+        playButton.setVisible(false);
+        StackPane.setAlignment(playButton, Pos.BOTTOM_RIGHT);
+        StackPane.setMargin(playButton, new Insets(0, 14, 66, 0));
+
+        playTitle.getStyleClass().add("map-playback-title");
+        playSubtitle.getStyleClass().add("map-playback-subtitle");
+        playCaption.getStyleClass().add("map-playback-caption");
+        playCaption.setAlignment(Pos.CENTER);
+        playCaption.setMouseTransparent(true);
+        playCaption.setVisible(false);
+        playCaption.setMaxSize(VBox.USE_PREF_SIZE, VBox.USE_PREF_SIZE);
+        StackPane.setAlignment(playCaption, Pos.TOP_CENTER);
+        StackPane.setMargin(playCaption, new Insets(14));
+
+        player = new RoutePlayer(map, playCaption, playTitle, playSubtitle, () -> {
+            playButton.setText("▶  동선 재생");
+            map.setRouteVisible(showRoute);
+        });
+        // 다른 화면으로 옮기면 재생을 멈춘다.
+        sceneProperty().addListener((obs, old, now) -> {
+            if (now == null && player.isPlaying()) {
+                player.stop();
+            }
+        });
+
+        getChildren().addAll(map, buildZoomControls(), buildRouteToggle(), missingLabel, playButton, playCaption);
+    }
+
+    /** 동선 재생을 시작하거나 멈춘다. */
+    public void togglePlayback() {
+        if (playWhenReady) {
+            playWhenReady = false;   // 길을 기다리던 중 다시 누르면 취소
+            playButton.setText("▶  동선 재생");
+            return;
+        }
+        if (player.isPlaying()) {
+            player.stop();
+            return;
+        }
+        if (routeLoading) {
+            playWhenReady = true;    // 실제 길이 오면 바로 시작한다 (직선으로 시작했다가 끊기지 않게)
+            playButton.setText("길 찾는 중…");
+            return;
+        }
+        List<List<GeoPoint>> legs = map.legPaths();
+        if (routeItems.size() < 2 || legs.size() != routeItems.size() - 1) {
+            Toast.warn("위치가 정해진 일정이 2곳 이상 있어야 동선을 재생할 수 있습니다.");
+            return;
+        }
+        List<RoutePlayer.Stop> stops = new ArrayList<>();
+        for (ScheduleItem item : routeItems) {
+            stops.add(new RoutePlayer.Stop(item.id(), item.placeName(), item.hasTime() ? Dates.time(item.time()) : null));
+        }
+        List<String> labels = new ArrayList<>();
+        for (int i = 0; i < legs.size(); i++) {
+            labels.add(dayRoute == null ? null
+                    : dayRoute.legs().get(i).mode().label() + " " + dayRoute.legs().get(i).detail());
+        }
+        if (!showRoute) {
+            map.setRouteVisible(true);   // 재생 중에는 길이 보여야 한다
+        }
+        playButton.setText("■  멈춤");
+        player.play(stops, legs, labels, dayRoute == null ? null : dayRoute.summary());
+    }
+
+    public boolean isPlaying() {
+        return player.isPlaying();
+    }
+
+    /** 재생을 눌렀고 실제 길이 오기를 기다리는 중인지. */
+    public boolean isPlaybackPending() {
+        return playWhenReady;
+    }
+
+    /** 지금 날의 실제 길 (아직 없거나 받지 못했으면 비어 있다). */
+    public Optional<RouteService.DayRoute> dayRoute() {
+        return Optional.ofNullable(dayRoute);
+    }
+
+    /**
+     * 공유용 카드에 넣을 지도: 지금 지도와 같은 핀 · 동선을 가진 새 지도. 이름표는 빼고 핀 · 선은 크게 그린다
+     * (카드에는 장소 목록이 따로 있다). 크기를 정해 화면(Scene)에 넣은 뒤 fitToMarkers 로 맞춘다.
+     */
+    public TileMapView copyForCard(double decorationScale) {
+        TileMapView copy = new TileMapView();
+        copy.setAlwaysLight(true);
+        copy.setLabelsVisible(false);
+        copy.setDecorationScale(decorationScale);
+        copy.setMarkers(lastMarkers);
+        copy.setRoute(routeItems.stream().map(ScheduleItem::location).toList());
+        copy.setRoadRoute(lastRoadLines);
+        copy.setAttributionExtra(lastRoadLines.isEmpty() ? null : RouteService.ATTRIBUTION);
+        return copy;
     }
 
     /** 선택한 날의 일정 (타임라인과 같은 순서). */
@@ -100,6 +213,7 @@ public class MapPanel extends StackPane {
     private void rebuild() {
         List<MapMarker> markers = new ArrayList<>();
         List<GeoPoint> route = new ArrayList<>();
+        List<ScheduleItem> located = new ArrayList<>();
         Set<String> keys = new HashSet<>();
         int missing = 0;
 
@@ -120,9 +234,16 @@ public class MapPanel extends StackPane {
             markers.add(new MapMarker(item.id(), MapMarker.Kind.SCHEDULE, item.location(),
                     item.placeName(), time, colorOf(item.category()), i + 1));
             route.add(item.location());
+            located.add(item);
             keys.add("s" + item.id());
         }
 
+        if (player.isPlaying() && !route.equals(routedStops)) {
+            player.stop();   // 재생하던 날의 장소가 바뀌었다
+        }
+        lastMarkers = List.copyOf(markers);
+        routeItems = List.copyOf(located);
+        playButton.setVisible(route.size() >= 2);
         map.setMarkers(markers);
         map.setRoute(route);
         map.setRouteVisible(showRoute);
@@ -152,6 +273,13 @@ public class MapPanel extends StackPane {
         }
         List<GeoPoint> asked = List.copyOf(stops);
         routedStops = asked;
+        routeLoading = false;
+        if (playWhenReady) {
+            playWhenReady = false;   // 다른 날로 옮겼다
+            playButton.setText("▶  동선 재생");
+        }
+        dayRoute = null;
+        lastRoadLines = List.of();
         map.setRoadRoute(List.of());
         map.setAttributionExtra(null);
         if (asked.size() < 2) {
@@ -159,9 +287,19 @@ public class MapPanel extends StackPane {
             return;
         }
         showSummary("길 찾는 중…", "장소 사이의 실제 길과 이동 시간을 불러오는 중입니다.");
+        routeLoading = true;
         RouteService.dayRoute(asked).whenComplete((result, error) -> Platform.runLater(() -> {
             if (!asked.equals(routedStops)) {
                 return;   // 그사이 다른 날 · 다른 장소로 바뀌었다
+            }
+            routeLoading = false;
+            if (playWhenReady) {
+                Platform.runLater(() -> {   // 아래에서 길을 그린 다음에 시작한다
+                    if (playWhenReady) {
+                        playWhenReady = false;
+                        togglePlayback();
+                    }
+                });
             }
             if (error != null || result == null || result.isEmpty()) {
                 showSummary("직선으로 표시", "실제 길을 불러오지 못해 장소 사이를 직선으로 이었습니다.\n"
@@ -178,6 +316,11 @@ public class MapPanel extends StackPane {
                 detail.append(i + 1).append(" → ").append(i + 2).append("   ")
                         .append(leg.mode().label()).append(' ').append(leg.detail()).append('\n');
             }
+            if (player.isPlaying()) {
+                player.stop();   // 직선으로 재생하던 중 실제 길이 도착 — 다시 누르면 길을 따라 재생한다
+            }
+            dayRoute = day;
+            lastRoadLines = List.copyOf(lines);
             map.setRoadRoute(lines);
             map.setAttributionExtra(RouteService.ATTRIBUTION);
             showSummary(day.summary(), detail
