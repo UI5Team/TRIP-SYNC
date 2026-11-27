@@ -12,20 +12,21 @@
 
 .root,
 .ts-themed {
-    -ts-bg:            #0E131B;
-    -ts-surface:       #161D28;
-    -ts-surface-alt:   #1B2330;
-    -ts-surface-sunk:  #212B39;
+    /* 남색 기운 없는 검정 · 회색 (파란색은 강조색에만) */
+    -ts-bg:            #0B0B0D;
+    -ts-surface:       #151517;
+    -ts-surface-alt:   #1A1A1D;
+    -ts-surface-sunk:  #222226;
 
-    -ts-ink:           #E7ECF3;
-    -ts-ink-soft:      #B5C0CF;
-    -ts-ink-muted:     #7F8B9E;
+    -ts-ink:           #EDEDEF;
+    -ts-ink-soft:      #BDBDC4;
+    -ts-ink-muted:     #85858E;
 
-    -ts-line:          #253041;
-    -ts-line-strong:   #324055;
+    -ts-line:          #29292E;
+    -ts-line-strong:   #37373D;
 
     -ts-primary:       #3D74E3;
-    -ts-primary-soft:  #1D2B45;
+    -ts-primary-soft:  #1A2440;
     -ts-primary-text:  #7EA6F6;
     -ts-primary-strong:#A9C3FA;
     -ts-primary-hover: #5687EC;
@@ -37,9 +38,9 @@
     -ts-danger-soft:   #3A1E21;
 
     /* JavaFX 기본 컨트롤(날짜 선택 팝업, 기본 대화상자 버튼, 툴팁 등)도 어둡게 */
-    -fx-base:                     #212B39;
-    -fx-background:               #161D28;
-    -fx-control-inner-background: #161D28;
+    -fx-base:                     #222226;
+    -fx-background:               #151517;
+    -fx-control-inner-background: #151517;
     -fx-accent:                   #3D74E3;
     -fx-focus-color:              transparent;
     -fx-faint-focus-color:        transparent;
@@ -53,7 +54,7 @@
 }
 
 .toast-success {
-    -fx-background-color: #2B3647;
+    -fx-background-color: #2A2A30;
 }
 
 /* ---- hover: 어두운 배경에서는 '밝게' 해야 눈에 띈다 ---- */
@@ -104,7 +105,7 @@
 .cat-stay  { -fx-background-color: #15301F; -fx-text-fill: #6FD39A; }
 .cat-move  { -fx-background-color: #172A4A; -fx-text-fill: #8AB0FF; }
 .cat-shop  { -fx-background-color: #352A12; -fx-text-fill: #E3B651; }
-.cat-etc   { -fx-background-color: #252D3A; -fx-text-fill: #A9B4C4; }
+.cat-etc   { -fx-background-color: #26262B; -fx-text-fill: #B4B4BC; }
 
 .cat-sight .icon-shape { -fx-fill: #F28DB6; }
 .cat-food  .icon-shape { -fx-fill: #F5B062; }
@@ -112,24 +113,24 @@
 .cat-stay  .icon-shape { -fx-fill: #6FD39A; }
 .cat-move  .icon-shape { -fx-fill: #8AB0FF; }
 .cat-shop  .icon-shape { -fx-fill: #E3B651; }
-.cat-etc   .icon-shape { -fx-fill: #A9B4C4; }
+.cat-etc   .icon-shape { -fx-fill: #B4B4BC; }
 
 /* ---- 고정 색을 쓰던 부분 ---- */
 
 .scroll-bar .thumb {
-    -fx-background-color: #344157;
+    -fx-background-color: #3A3A41;
 }
 
 .scroll-bar .thumb:hover {
-    -fx-background-color: #46566F;
+    -fx-background-color: #4C4C55;
 }
 
 .map-panel {
-    -fx-background-color: #121923;
+    -fx-background-color: #111113;
 }
 
 .map-toggle-track {
-    -fx-background-color: #3A4658;
+    -fx-background-color: #3C3C44;
 }
 
 .map-toggle-track-on {

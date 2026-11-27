@@ -49,8 +49,8 @@ public final class WindowChrome {
     // 앱 상단바 색 (app.css / dark.css 의 -ts-surface, -ts-ink)
     private static final int LIGHT_CAPTION = rgb(0xFF, 0xFF, 0xFF);
     private static final int LIGHT_TEXT = rgb(0x1B, 0x25, 0x38);
-    private static final int DARK_CAPTION = rgb(0x16, 0x1D, 0x28);
-    private static final int DARK_TEXT = rgb(0xE7, 0xEC, 0xF3);
+    private static final int DARK_CAPTION = rgb(0x15, 0x15, 0x17);   // 다크 테마 -ts-surface
+    private static final int DARK_TEXT = rgb(0xED, 0xED, 0xEF);
 
     /** 위쪽 테두리로 크기를 바꿀 수 있는 두께 (논리 픽셀). */
     private static final double TOP_RESIZE = 5;

@@ -59,9 +59,9 @@ public class TileMapView extends StackPane {
             Color.rgb(255, 255, 255, 0.92), Color.web("#F07A1C"));
 
     private static final Palette DARK = new Palette(
-            Color.web("#121923"), Color.web("#18212D"), Color.web("#7EA6F6"), Color.web("#232D3B"),
-            Color.web("#E7ECF3"), Color.web("#8F9BAD"), Color.rgb(0, 0, 0, 0.45), Color.web("#E7ECF3"),
-            Color.rgb(10, 14, 22, 0.40), Color.rgb(14, 19, 27, 0.92), Color.web("#F5A54A"));
+            Color.web("#111113"), Color.web("#19191C"), Color.web("#7EA6F6"), Color.web("#222226"),
+            Color.web("#EDEDEF"), Color.web("#8E8E97"), Color.rgb(0, 0, 0, 0.45), Color.web("#EDEDEF"),
+            Color.rgb(8, 8, 10, 0.42), Color.rgb(12, 12, 14, 0.92), Color.web("#F5A54A"));
 
     private final Canvas canvas = new Canvas();
     private final Pane canvasHolder = new Pane(canvas);

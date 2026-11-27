@@ -153,6 +153,7 @@ public class TripSyncApp extends Application {
             });
 
             frame.setCenter(withToastLayer(view));
+            titleBar.setCompact(true);   // 로그인 · 회원가입 화면은 얇은 제목줄
             controller.focusFirstField();
             return controller;
         } catch (IOException e) {
@@ -184,6 +185,7 @@ public class TripSyncApp extends Application {
         Router.navigate(Route.GROUP_LIST);
 
         frame.setCenter(root);
+        titleBar.setCompact(false);
     }
 
     /** 서버 알림: 친구가 일정을 바꿈, 친구 요청을 받음, 모임에 초대됨 등. */

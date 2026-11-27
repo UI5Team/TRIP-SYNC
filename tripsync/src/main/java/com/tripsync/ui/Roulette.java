@@ -346,7 +346,7 @@ public final class Roulette {
 
         g.setFill(Color.rgb(20, 40, 80, 0.18));
         g.fillOval(cx - radius - 4, cy - radius, (radius + 4) * 2, (radius + 6) * 2);
-        g.setFill(Theme.isDark() ? Color.web("#2A3546") : Color.WHITE);
+        g.setFill(Theme.isDark() ? Color.web("#2A2A30") : Color.WHITE);
         g.fillOval(cx - radius - 7, cy - radius - 7, (radius + 7) * 2, (radius + 7) * 2);
 
         int n = Math.max(1, candidates.size());

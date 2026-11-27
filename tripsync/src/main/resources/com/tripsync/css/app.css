@@ -2480,3 +2480,12 @@
     -fx-font-weight: bold;
     -fx-text-fill: -ts-ink;
 }
+
+/* 로그인 · 회원가입 화면의 얇은 제목줄 */
+.title-bar-compact {
+    -fx-padding: 0 0 0 16;
+}
+
+.title-bar-compact .brand-name {
+    -fx-font-size: 15px;
+}

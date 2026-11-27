@@ -19,6 +19,8 @@ import javafx.stage.Stage;
 public class TitleBar extends HBox {
 
     public static final double HEIGHT = 52;
+    /** 로그인 · 회원가입 화면의 얇은 제목줄 높이. */
+    public static final double COMPACT_HEIGHT = 40;
 
     // Windows 제목줄 버튼 글꼴의 문자 (글꼴은 CSS: Segoe Fluent Icons / Segoe MDL2 Assets, 같은 코드)
     private static final String MINIMIZE = "\uE921";
@@ -30,6 +32,7 @@ public class TitleBar extends HBox {
     private final StackPane maximizeButton;
     private final StackPane closeButton;
     private final Label maximizeGlyph;
+    private final javafx.scene.image.ImageView logo = AppIcon.view(26);
 
     public TitleBar(Stage stage) {
         getStyleClass().add("title-bar");
@@ -41,7 +44,7 @@ public class TitleBar extends HBox {
         // 앱 상단바에 있던 로고 + TripSync 를 이쪽으로 올렸다 (같은 것이 두 번 보이지 않게).
         Label title = new Label("TripSync");
         title.getStyleClass().add("brand-name");
-        HBox brand = new HBox(9, AppIcon.view(26), title);
+        HBox brand = new HBox(9, logo, title);
         brand.setAlignment(Pos.CENTER_LEFT);
         brand.getStyleClass().add("title-bar-brand");
 
@@ -58,6 +61,28 @@ public class TitleBar extends HBox {
         showMaximized(stage.isMaximized());
 
         getChildren().addAll(brand, spacer, minimizeButton, maximizeButton, closeButton);
+    }
+
+    /**
+     * 얇은 제목줄(로그인 · 회원가입 화면)과 보통 제목줄을 바꾼다. 끌어서 옮기기 영역은 WindowChrome 이
+     * 제목줄의 실제 높이로 판단하므로 함께 바뀐다.
+     */
+    public void setCompact(boolean compact) {
+        double height = compact ? COMPACT_HEIGHT : HEIGHT;
+        setMinHeight(height);
+        setPrefHeight(height);
+        setMaxHeight(height);
+        for (StackPane button : new StackPane[] {minimizeButton, maximizeButton, closeButton}) {
+            button.setMinSize(compact ? 44 : 48, height);
+            button.setPrefSize(compact ? 44 : 48, height);
+            button.setMaxSize(compact ? 44 : 48, height);
+        }
+        logo.setFitWidth(compact ? 20 : 26);
+        logo.setFitHeight(compact ? 20 : 26);
+        getStyleClass().remove("title-bar-compact");
+        if (compact) {
+            getStyleClass().add("title-bar-compact");
+        }
     }
 
     /** 이 화면 좌표(장면 기준)가 버튼 위면 true. 버튼이 아닌 곳은 Windows 에 제목줄로 알린다. */
