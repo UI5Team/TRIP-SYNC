@@ -89,6 +89,34 @@ final class RequestHandler {
                 return true;
             }
 
+            case USER_DELETE: {
+                String address = remoteAddress();
+                LoginGuard.checkLogin(me.loginId(), address);   // 비밀번호 맞히기 시도도 로그인처럼 막는다
+                String password = str(a, 0);
+                char[] secret = password == null ? new char[0] : password.toCharArray();
+                try {
+                    if (UserStore.authenticate(me.loginId(), secret).isEmpty()) {
+                        LoginGuard.loginFailed(me.loginId(), address);
+                        throw new DataAccessException("비밀번호가 올바르지 않습니다.");
+                    }
+                } finally {
+                    Passwords.wipe(secret);
+                }
+                // 함께하던 모임 사람들에게 알릴 목록은 지우기 전에 만든다.
+                List<Group> shared = GroupStore.findAllForUser(me.id()).stream()
+                        .filter(group -> GroupStore.memberIds(group.id()).size() > 1)
+                        .toList();
+                int removedGroups = UserStore.deleteAccount(me.id());
+                for (Group group : shared) {
+                    hub.sendToGroup(group.id(), changed(group.id(), 0,
+                            me.displayName() + " 님이 탈퇴해 '" + group.name() + "' 모임에서 나갔습니다."), session);
+                }
+                hub.signOutEverywhere(me.id());   // 이 PC 와 다른 PC 의 로그인 모두
+                session.signOut();
+                System.out.println(" [탈퇴] " + me.loginId() + " (혼자 쓰던 모임 " + removedGroups + "개 함께 삭제)");
+                return true;
+            }
+
             // ---- 알림함 ----
             case NOTICE_LIST:
                 return NoticeStore.recent(me.id(), 30);

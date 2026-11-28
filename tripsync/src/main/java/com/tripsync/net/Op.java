@@ -19,6 +19,7 @@ public enum Op {
     // ---- 내 계정 ----
     USER_RENAME,            // (displayName) → AppUser
     USER_CHANGE_PASSWORD,   // (currentPassword, newPassword) → Boolean
+    USER_DELETE,            // (password) → Boolean   회원 탈퇴 (되돌릴 수 없음)
 
     // ---- 모임 ----
     NOTICE_LIST,            // () → List<Messages.Notice>  최근 30개

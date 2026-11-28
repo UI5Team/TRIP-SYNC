@@ -74,4 +74,9 @@ public final class UserRepository {
     public static void changePassword(String currentPassword, String newPassword) {
         Api.call(Op.USER_CHANGE_PASSWORD, currentPassword, newPassword);
     }
+
+    /** 회원 탈퇴. 비밀번호가 틀리면 DataAccessException. 되돌릴 수 없다. */
+    public static void deleteAccount(String password) {
+        Api.call(Op.USER_DELETE, password);
+    }
 }

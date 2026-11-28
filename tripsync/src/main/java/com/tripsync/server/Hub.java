@@ -1,6 +1,7 @@
 package com.tripsync.server;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -30,6 +31,16 @@ final class Hub {
             sessions.remove(session);
             if (sessions.isEmpty()) {
                 online.remove(userId);
+            }
+        }
+    }
+
+    /** 이 사용자의 모든 연결을 로그아웃 상태로 (회원 탈퇴). 연결은 끊지 않고, 다음 요청부터 로그인을 요구한다. */
+    void signOutEverywhere(long userId) {
+        Set<ClientSession> sessions = online.remove(userId);
+        if (sessions != null) {
+            for (ClientSession session : List.copyOf(sessions)) {
+                session.signOut();
             }
         }
     }

@@ -143,3 +143,7 @@
 .search-results {
     -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.5), 18, 0, 0, 6);
 }
+
+.danger-card {
+    -fx-border-color: derive(-ts-danger, -45%);
+}

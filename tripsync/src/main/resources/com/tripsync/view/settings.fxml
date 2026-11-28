@@ -91,6 +91,18 @@
                     <Button fx:id="logoutButton" minWidth="-Infinity" styleClass="button-danger" text="로그아웃" />
                 </HBox>
 
+                <!-- 회원 탈퇴 -->
+                <VBox spacing="10" styleClass="card, danger-card">
+                    <Label styleClass="section-title" text="회원 탈퇴" />
+                    <Label styleClass="card-meta" wrapText="true"
+                           text="계정을 서버에서 완전히 지웁니다. 되돌릴 수 없습니다. 혼자 참여한 모임은 그 여행 · 일정과 함께 삭제되고, 친구와 함께하는 모임에서는 나가게 됩니다 (내가 추가한 일정은 남고 '추가한 사람' 만 지워집니다)." />
+                    <HBox alignment="CENTER_LEFT" spacing="10">
+                        <PasswordField fx:id="deletePasswordField" promptText="확인을 위해 비밀번호 입력" HBox.hgrow="ALWAYS" />
+                        <Button fx:id="deleteAccountButton" minWidth="-Infinity" styleClass="button-danger" text="회원 탈퇴" />
+                    </HBox>
+                    <Label fx:id="deleteError" managed="false" styleClass="error-text" visible="false" wrapText="true" />
+                </VBox>
+
                 <Label fx:id="appInfo" styleClass="section-caption" wrapText="true" />
             </VBox>
         </VBox>

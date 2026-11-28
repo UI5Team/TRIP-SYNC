@@ -2489,3 +2489,8 @@
 .title-bar-compact .brand-name {
     -fx-font-size: 15px;
 }
+
+/* 설정 > 회원 탈퇴: 되돌릴 수 없는 작업이라 붉은 테두리로 구분 */
+.danger-card {
+    -fx-border-color: derive(-ts-danger, 45%);
+}

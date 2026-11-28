@@ -1,6 +1,7 @@
 package com.tripsync.nav;
 
 import java.util.Optional;
+import java.util.function.Consumer;
 
 import com.tripsync.client.Api;
 import com.tripsync.data.DataAccessException;
@@ -22,13 +23,13 @@ public final class Session {
 
     private static final String REMEMBER_KEY = "rememberToken";
 
-    private static Runnable onLogout;
+    private static Consumer<String> onLogout;
 
     private Session() {
     }
 
-    /** 로그아웃했을 때 할 일 (TripSyncApp 이 로그인 화면으로 바꾼다). */
-    public static void setOnLogout(Runnable listener) {
+    /** 로그아웃했을 때 할 일 (TripSyncApp 이 로그인 화면으로 바꾸고 받은 안내 문구를 띄운다). */
+    public static void setOnLogout(Consumer<String> listener) {
         onLogout = listener;
     }
 
@@ -84,6 +85,15 @@ public final class Session {
         } catch (DataAccessException e) {
             // 서버에 닿지 않아도 이 PC 에서는 로그아웃한다.
         }
+        endLocally("로그아웃했습니다.");
+    }
+
+    /** 회원 탈퇴가 끝난 뒤: 서버는 이미 계정과 로그인을 지웠으므로 이 PC 의 기록만 지우고 로그인 화면으로. */
+    public static void accountDeleted() {
+        endLocally("계정을 삭제했습니다. 그동안 TripSync 를 써 주셔서 감사합니다.");
+    }
+
+    private static void endLocally(String message) {
         try {
             SettingRepository.delete(REMEMBER_KEY);
         } catch (DataAccessException e) {
@@ -93,7 +103,7 @@ public final class Session {
         UserRepository.clearCurrent();
         AppContext.clear();
         if (onLogout != null) {
-            onLogout.run();
+            onLogout.accept(message);
         }
     }
 

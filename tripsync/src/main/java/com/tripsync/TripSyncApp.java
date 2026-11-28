@@ -88,9 +88,9 @@ public class TripSyncApp extends Application {
         scene = new Scene(frame, Math.min(PREF_WIDTH, fitWidth), Math.min(PREF_HEIGHT, fitHeight));
         Theme.attach(scene);
 
-        Session.setOnLogout(() -> {
+        Session.setOnLogout(message -> {
             showLogin();
-            Toast.success("로그아웃했습니다.");
+            Toast.success(message);
         });
 
         boolean remembered = Session.hasRememberedLogin();

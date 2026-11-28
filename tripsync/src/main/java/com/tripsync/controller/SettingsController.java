@@ -48,6 +48,9 @@ public class SettingsController implements RoutedController {
     @FXML private Label serverStatus;
 
     @FXML private Button logoutButton;
+    @FXML private PasswordField deletePasswordField;
+    @FXML private Button deleteAccountButton;
+    @FXML private Label deleteError;
     @FXML private Label appInfo;
 
     /** 상단바의 테마 버튼으로 바꿔도 이 화면의 선택이 따라 바뀌게 한다. */
@@ -67,6 +70,9 @@ public class SettingsController implements RoutedController {
         testButton.setOnAction(e -> testServer());
         saveServerButton.setOnAction(e -> saveServer());
         logoutButton.setOnAction(e -> Session.logout());
+        deleteAccountButton.setOnAction(e -> deleteAccount());
+        deletePasswordField.setOnAction(e -> deleteAccount());
+        deletePasswordField.textProperty().addListener((obs, old, now) -> hideError(deletePasswordField, deleteError));
 
         Theme.darkProperty().addListener(new WeakInvalidationListener(themeListener));
     }
@@ -136,6 +142,30 @@ public class SettingsController implements RoutedController {
         } catch (DataAccessException e) {
             currentPasswordField.clear();
             showError(currentPasswordField, passwordError, e.getMessage());
+        }
+    }
+
+    /** 회원 탈퇴: 비밀번호를 받고, 한 번 더 확인한 뒤 서버에서 계정을 지운다. */
+    private void deleteAccount() {
+        String password = text(deletePasswordField);
+        if (password.isEmpty()) {
+            showError(deletePasswordField, deleteError, "확인을 위해 비밀번호를 입력해 주세요.");
+            return;
+        }
+        String name = UserRepository.currentUser().map(AppUser::displayName).orElse("이");
+        if (!Dialogs.confirm("회원 탈퇴",
+                "'" + name + "' 계정을 삭제합니다. 되돌릴 수 없습니다.",
+                "혼자 참여한 모임은 그 여행 · 일정과 함께 삭제되고, 함께하는 모임에서는 나가게 됩니다.",
+                "탈퇴")) {
+            return;
+        }
+        try {
+            UserRepository.deleteAccount(password);
+            deletePasswordField.clear();
+            Session.accountDeleted();
+        } catch (DataAccessException e) {
+            deletePasswordField.clear();
+            showError(deletePasswordField, deleteError, e.getMessage());
         }
     }
 
