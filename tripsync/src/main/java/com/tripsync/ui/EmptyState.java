@@ -46,6 +46,7 @@ public final class EmptyState {
         Label descLabel = new Label(description);
         descLabel.getStyleClass().add("empty-description");
         descLabel.setWrapText(true);
+        descLabel.setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);   // 긴 글이 '…' 로 잘리지 않게
 
         VBox box = new VBox(8, titleLabel, descLabel);
         box.getStyleClass().add("empty-state");

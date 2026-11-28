@@ -56,7 +56,7 @@
                             </HBox>
                             <TextField fx:id="loginIdField" promptText="아이디" />
                             <Label fx:id="loginIdError" managed="false" styleClass="error-text"
-                                   visible="false" wrapText="true" />
+                                   visible="false" wrapText="true" minHeight="-Infinity" />
                         </VBox>
 
                         <VBox fx:id="nameBox" spacing="7">
@@ -68,7 +68,7 @@
                             </HBox>
                             <TextField fx:id="nameField" promptText="예: 이서준" />
                             <Label fx:id="nameError" managed="false" styleClass="error-text"
-                                   visible="false" wrapText="true" />
+                                   visible="false" wrapText="true" minHeight="-Infinity" />
                         </VBox>
 
                         <VBox spacing="7">
@@ -78,7 +78,7 @@
                             </HBox>
                             <PasswordField fx:id="passwordField" promptText="비밀번호" />
                             <Label fx:id="passwordError" managed="false" styleClass="error-text"
-                                   visible="false" wrapText="true" />
+                                   visible="false" wrapText="true" minHeight="-Infinity" />
                         </VBox>
 
                         <VBox fx:id="confirmBox" spacing="7">
@@ -88,13 +88,13 @@
                             </HBox>
                             <PasswordField fx:id="confirmField" promptText="비밀번호를 한 번 더 입력" />
                             <Label fx:id="confirmError" managed="false" styleClass="error-text"
-                                   visible="false" wrapText="true" />
+                                   visible="false" wrapText="true" minHeight="-Infinity" />
                         </VBox>
 
                         <CheckBox fx:id="rememberCheck" text="로그인 상태 유지 (다음 실행 때 바로 시작)" />
 
                         <Label fx:id="formError" managed="false" maxWidth="Infinity" styleClass="form-error"
-                               visible="false" wrapText="true" />
+                               visible="false" wrapText="true" minHeight="-Infinity" />
 
                         <Button fx:id="submitButton" defaultButton="true" maxWidth="Infinity"
                                 styleClass="button-primary, login-submit" text="로그인" />
@@ -118,13 +118,13 @@
                                     <TextField fx:id="portField" prefWidth="78" promptText="포트" />
                                     <Button fx:id="serverSaveButton" minWidth="-Infinity" styleClass="button-secondary" text="연결 확인" />
                                 </HBox>
-                                <Label fx:id="serverStatus" styleClass="card-meta" wrapText="true"
+                                <Label fx:id="serverStatus" styleClass="card-meta" wrapText="true" minHeight="-Infinity"
                                        text="서버를 켠 PC 의 주소와 포트를 입력하세요. 같은 PC 라면 localhost, 기본 포트는 7070 입니다." />
                             </VBox>
                         </VBox>
                     </VBox>
 
-                    <Label styleClass="section-caption" wrapText="true"
+                    <Label styleClass="section-caption" wrapText="true" minHeight="-Infinity"
                            text="계정과 일정은 TripSync 서버에 저장되어 같은 서버에 접속한 친구들과 공유됩니다." />
                 </VBox>
             </VBox>

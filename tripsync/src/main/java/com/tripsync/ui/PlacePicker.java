@@ -177,6 +177,7 @@ public final class PlacePicker {
         Label chosenLabel = new Label();
         chosenLabel.getStyleClass().add("place-chosen");
         chosenLabel.setWrapText(true);
+        chosenLabel.setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);   // 긴 글이 '…' 로 잘리지 않게
         HBox chosenCard = new HBox(12, Icons.of(Icons.Glyph.PIN, 18), new VBox(2, chosenCaption, chosenLabel));
         chosenCard.setAlignment(Pos.CENTER_LEFT);
         chosenCard.getStyleClass().add("place-chosen-card");
@@ -340,6 +341,7 @@ public final class PlacePicker {
             Label address = new Label(place.address());
             address.getStyleClass().add("place-result-address");
             address.setWrapText(true);
+            address.setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);   // 긴 글이 '…' 로 잘리지 않게
             address.setMaxWidth(240);
             HBox row = new HBox(10, icon, new VBox(2, name, address));
             row.setAlignment(Pos.TOP_LEFT);

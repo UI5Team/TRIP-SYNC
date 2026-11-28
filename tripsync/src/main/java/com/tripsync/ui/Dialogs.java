@@ -71,6 +71,7 @@ public final class Dialogs {
         Label messageLabel = new Label(message);
         messageLabel.getStyleClass().add("dialog-message");
         messageLabel.setWrapText(true);
+        messageLabel.setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);   // 긴 글이 '…' 로 잘리지 않게
         messageLabel.setMaxWidth(360);
 
         VBox box = new VBox(10, head, messageLabel);
@@ -80,6 +81,7 @@ public final class Dialogs {
             Label detailLabel = new Label(detail);
             detailLabel.getStyleClass().add("dialog-detail");
             detailLabel.setWrapText(true);
+            detailLabel.setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);   // 긴 글이 '…' 로 잘리지 않게
             detailLabel.setMaxWidth(360);
             box.getChildren().add(detailLabel);
         }

@@ -19,7 +19,7 @@
 
             <VBox spacing="5">
                 <Label styleClass="page-title" text="친구" />
-                <Label styleClass="page-subtitle" wrapText="true"
+                <Label styleClass="page-subtitle" wrapText="true" minHeight="-Infinity"
                        text="친구를 맺으면 초대 코드 없이 내 모임에 바로 초대할 수 있고, 같은 모임의 일정이 서로의 화면에 함께 보입니다." />
             </VBox>
 
@@ -29,7 +29,7 @@
                     <TextField fx:id="searchField" promptText="친구의 아이디 (예: seojun)" HBox.hgrow="ALWAYS" />
                     <Button fx:id="searchButton" styleClass="button-primary" text="찾기" />
                 </HBox>
-                <Label fx:id="searchError" managed="false" styleClass="error-text" visible="false" wrapText="true" />
+                <Label fx:id="searchError" managed="false" styleClass="error-text" visible="false" wrapText="true" minHeight="-Infinity" />
                 <VBox fx:id="searchResultBox" spacing="8" />
             </VBox>
 

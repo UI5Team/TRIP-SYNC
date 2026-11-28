@@ -53,6 +53,7 @@ public final class Toast {
         Label toast = new Label(message);
         toast.getStyleClass().addAll("toast", styleClass);
         toast.setWrapText(true);
+        toast.setMinHeight(javafx.scene.layout.Region.USE_PREF_SIZE);   // 긴 글이 '…' 로 잘리지 않게
         toast.setMaxWidth(560);
         toast.setOpacity(0);
         if (stack.getChildren().size() >= MAX_SHOWN) {
