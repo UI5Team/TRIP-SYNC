@@ -12,3 +12,7 @@
 - Frontend / UI: CSS
 - Routing API: OSRM (실제 이동 경로 계산)
 - CI/CD & Build: GitHub Actions (자동 테스트 및 배포판 실행 파일 생성)
+폴더 구조
+- `.github/workflows`: 자동화 빌드 및 테스트 파이프라인 설정
+- `tripsync`: 메인 애플리케이션 소스 코드 및 리소스
+- `README.md`: 프로젝트 소개 및 사용 가이드
